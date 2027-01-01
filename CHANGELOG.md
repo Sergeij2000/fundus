@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.81 — 2027-01-01
+**Senders of mails**
+- The web address a mail comes from says which company it is, the name only how it is written. "Sample Booking", "Sample Travel ID" and "Anna from Sample" are one sender now, as is "Sample.com".
+- Mails through a booking or market place are filed under that place, unless a company with its legal form is named.
+- New legal forms: a.G., PBC.
+
 ## 1.3.6.80 — 2027-01-01
 **Senders**
 - A department is no sender: mails from "Accounting - Sample Ltd" are from "Sample". Where only the department is named, the web address of the sender counts.

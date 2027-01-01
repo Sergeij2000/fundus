@@ -14,7 +14,7 @@ namespace OCA\Fundus\Service;
  */
 class DocTypes {
 	/** Raise to classify every entry anew (IndexStore::fillClasses). */
-	public const RULE = '26';   // 23: a web page sent by mail is a clip, a word in a bank's sentence makes no securities (1.3.6.71); 22: companies with their whole name (Firms, 1.3.6.69); 21: names with all their parts (Names, rule 8; 1.3.6.66); 20: a name does not end behind a title (1.3.6.63); 19: senders with their whole name, a booking is a journey only with signs of one (1.3.6.61); 18: a paper is what it says of itself (PaperKind, 1.3.6.60); 16: a bank's paper is no invoice, securities are a kind (1.3.6.56); 15: by the place on the sheet (1.3.6.38); 14: persons by Names, no street as a sender (1.3.6.32); 13: what a statement is, told in one place (Slots::isStatement(), 1.3.6.29); 12: a statement's sender is its bank (1.3.6.28); 11: both languages from one table (DocWords, 1.3.5.26); 10: a sender from a web address as the text writes it ("n-tv", 1.3.5.3); 9: no areas (1.2.7.4) – everything recognised anew, the column emptied; 2: areas, the property-management types, the admin's list (1.2.6.38); 3: the subject (1.2.6.45); 4: mail attachments, addresses, mended subjects and senders (1.2.6.46); 5: no thin subjects, numbers, no type word in a sender (1.2.6.47); 6: no sentences as subject (1.2.6.49); 7: a mail's number in its heading (1.2.6.51); 8: the matter's number by type (1.2.6.52)
+	public const RULE = '27';   // 23: a web page sent by mail is a clip, a word in a bank's sentence makes no securities (1.3.6.71); 22: companies with their whole name (Firms, 1.3.6.69); 21: names with all their parts (Names, rule 8; 1.3.6.66); 20: a name does not end behind a title (1.3.6.63); 19: senders with their whole name, a booking is a journey only with signs of one (1.3.6.61); 18: a paper is what it says of itself (PaperKind, 1.3.6.60); 16: a bank's paper is no invoice, securities are a kind (1.3.6.56); 15: by the place on the sheet (1.3.6.38); 14: persons by Names, no street as a sender (1.3.6.32); 13: what a statement is, told in one place (Slots::isStatement(), 1.3.6.29); 12: a statement's sender is its bank (1.3.6.28); 11: both languages from one table (DocWords, 1.3.5.26); 10: a sender from a web address as the text writes it ("n-tv", 1.3.5.3); 9: no areas (1.2.7.4) – everything recognised anew, the column emptied; 2: areas, the property-management types, the admin's list (1.2.6.38); 3: the subject (1.2.6.45); 4: mail attachments, addresses, mended subjects and senders (1.2.6.46); 5: no thin subjects, numbers, no type word in a sender (1.2.6.47); 6: no sentences as subject (1.2.6.49); 7: a mail's number in its heading (1.2.6.51); 8: the matter's number by type (1.2.6.52)
 
 	// the words themselves, German and English: DocWords, nowhere else (1.3.5.26)
 
@@ -326,7 +326,7 @@ class DocTypes {
 		$own = explode(MailService::ATT_MARK, $text)[0];
 		$n = preg_match_all('/^From: .*$/m', $own, $l);
 		$where = str_contains($from, '@') ? $from : ($n ? (string)end($l[0]) : mb_substr($text, -2000, null, 'UTF-8'));
-		$d = preg_match('/@([a-z0-9-]+\.)*?([a-z0-9-]+)\.(?:co\.|com\.)?[a-z]{2,}(?![a-z0-9.-])/i', $where, $m) ? strtolower($m[2]) : '';
+		$d = preg_match('/@([a-z0-9-]+\.)*?([a-z0-9-]+)\.(?:(?:co|com|go|gov|ac|or|org|net|edu)\.(?=[a-z]{2}(?![a-z0-9.-])))?[a-z]{2,}(?![a-z0-9.-])/i', $where, $m) ? strtolower($m[2]) : '';
 		$d = DocWords::has('nomail', $d) ? '' : $d;
 		if ($from !== '' && !str_contains($from, '@') && ($s = Firms::ofMail($from, $d)) !== '') {
 			return $s;

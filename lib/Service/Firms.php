@@ -19,8 +19,9 @@ namespace OCA\Fundus\Service;
  *  7. WHAT WAS CUT BEFORE. Rules look for their words in the sender and go on. Entries, aliases, tabs renamed, made firm or filled by hand know the short name: once() says
  *     which one a name had. Asked for only when nothing knows the whole name – two companies alike in their first words are two as soon as the reader says so.
  *  9. WHAT IS NO PART OF IT (1.3.6.80, Jo: mails from "Accounting - Sample Online Ltd" lay in a tab "Accounting"): a name in parts – parted by a dash, a stroke, a colon, or
- *     with one in brackets – is not simply its first part. A department (DocWords, 'department') is passed over wherever it stands; nothing but one is no name. ofMail(): the web
- *     address says which part is the company, and that "Sample Accounting" from sample.com is "Sample".
+ *     with one in brackets – is not simply its first part. A department (DocWords, 'department') is passed over wherever it stands; nothing but one is no name.
+ * 10. A MAIL's own web address says which company it is, the name how that is written (1.3.6.81): "Sample Booking", "Sample Travel ID" and "Anna from Sample" from sample.com are
+ *     all "Sample". Checked against some nine hundred senders. ofMail()
  *  8. RECIPIENTS go by the same rules (1.3.6.70, Jo): one tab for all spellings, without the legal form. What PaperRoles reads and the properties show is the name
  *     as it is printed. recipient() says whether one is a company for sure; persons and practices are not touched.
  * Test: tests/server/firms.php
@@ -96,34 +97,103 @@ final class Firms {
 		return $left[0] ?? '';
 	}
 
-	/** The company a mail is from, by the name it gives and its address's domain, without the ending; '' none. */
+	/**
+	 * Rule 10: the company a mail is from. Its own web address says which one it is, the name how that is written; what stands behind belongs to one of its services.
+	 * Without the address in the name the name counts as it is – many send through somebody else. @param string $domain without its ending, '' unknown or a mail provider's
+	 */
 	public static function ofMail(string $n, string $domain): string {
-		$bare = fn (string $s): string => str_replace(['-', '&', '.', 'ä', 'ö', 'ü', 'ß'], ['', '', '', 'ae', 'oe', 'ue', 'ss'], mb_strtolower($s, 'UTF-8'));
-		$d = $bare($domain);
-		$parts = strlen($d) < 3 ? [] : self::parts($n);
-		foreach ($parts as $p) {
-			$w = explode(' ', $p);
-			$from = null;
-			foreach ($w as $i => $x) {
-				if (str_starts_with($bare(implode('', array_slice($w, $i))), $d) || (strlen($bare($x)) > 3 && str_starts_with($d, $bare($x)))) {
-					$from = $i;
+		if (Names::person($n) !== '') {
+			return Names::listed($n);   // "Muster, Max" and "Max Muster" are one sender (1.3.6.32, Jo)
+		}
+		$n = trim((string)preg_replace('/\[[^\]]*\]/u', ' ', $n));
+		$parts = self::parts($n);
+		if (count($parts) > 1 && preg_match('/^(?:via|über) /iu', (string)end($parts)) && self::hasForm($parts[0])) {
+			return self::name($parts[0]);   // "Sample Ltd (via Shopsystem)"
+		}
+		foreach (self::domainForms($domain) as $d) {
+			foreach (str_contains($n, ',') ? array_merge($parts, array_map('trim', explode(',', $n))) : $parts as $p) {
+				[$from, $to] = self::within($p, $d) ?? [-1, 0];
+				if ($from < 0) {
+					continue;
+				}
+				$before = trim(mb_substr($p, 0, $from, 'UTF-8'));
+				if ($before !== '' && preg_match('/(?:^| )(via|über)$/iu', $before, $by) && self::hasForm(mb_substr($before, 0, -mb_strlen($by[1], 'UTF-8'), 'UTF-8'))) {
+					return self::name($before);   // "Sample Ltd via Shopsystem"
+				}
+				$leave = !preg_match('/[\p{L}\d]/u', $before) || self::isDepartment($before) || Names::person($before) !== '' || preg_match('/(?:^| )(?:via|über|from|by|at|at the|auf|von|meine?|deine?|ihre?|the|der|die|das)$/iu', $before) === 1;
+				$rest = $leave ? mb_substr($p, $from, null, 'UTF-8') : $p;
+				if (self::hasForm($rest) && ($s = self::name($rest)) !== '') {
+					return $s;   // the whole name as on its papers
+				}
+				return self::tidy((string)preg_replace('/[\s\-–.,]+$/u', '', $leave ? mb_substr($p, $from, $to - $from, 'UTF-8') : mb_substr($p, 0, $to, 'UTF-8')));
+			}
+		}
+		// "Anna Sample - EXAMPLE Ltd" from example-sports.com: the part that is a company, and has the first word of the address
+		$first = explode('-', strtolower($domain))[0];
+		foreach (count($parts) > 1 && strlen($first) > 3 ? $parts : [] as $p) {
+			if (self::hasForm($p) && preg_match('/(?<![\p{L}\d])' . preg_quote($first, '/') . '(?!\p{L})/iu', $p)) {
+				return self::name($p);
+			}
+		}
+		$w = explode(' ', $n);
+		while (count($w) > 1 && strlen($w[0]) > 3 && str_starts_with(strtolower($domain), strtolower($w[0])) && self::isDepartment((string)end($w))) {
+			array_pop($w);
+		}
+		return self::name(implode(' ', $w));
+	}
+
+	/** The domain, and what of it may be the name: without "-shop", "-service", "my", "get". @return list<list<string>> each as its words, small letters */
+	private static function domainForms(string $domain): array {
+		$w = array_values(array_filter(explode('-', strtolower($domain)), fn ($x) => $x !== ''));
+		if (strlen(implode('', $w)) < 3) {
+			return [];
+		}
+		$out = [$w];
+		while (count($w) > 1 && (DocWords::has('department', end($w)) || DocWords::has('short', end($w)))) {
+			array_pop($w);
+			$out[] = $w;
+		}
+		if (count($w) === 1 && preg_match('/^(?:(?:my|get)([a-z0-9]{4,})|([a-z0-9]{4,}?)(?:e?mail|group|shop|app))$/', $w[0], $m)) {
+			$out[] = [($m[1] ?? '') !== '' ? $m[1] : $m[2]];
+		}
+		return $out;
+	}
+
+	/** Where in a part of a name this domain stands: from, to. @param list<string> $d its words @return ?array{0:int,1:int} */
+	private static function within(string $p, array $d): ?array {
+		$c = mb_str_split($p, 1, 'UTF-8');
+		$n = count($c);
+		$letter = fn (int $i): bool => $i >= 0 && $i < $n && preg_match('/[\p{L}\d]/u', $c[$i]) === 1;
+		$ends = fn (int $i): bool => !$letter($i) || (preg_match('/\p{Lu}/u', $c[$i]) === 1 && preg_match('/\p{Ll}/u', $c[$i - 1]) === 1) || (preg_match('/\d/', $c[$i]) === 1 && preg_match('/\D/u', $c[$i - 1]) === 1);
+		$plain = ['ä' => 'ae', 'ö' => 'oe', 'ü' => 'ue', 'ß' => 'ss', 'é' => 'e', 'è' => 'e', 'á' => 'a'];
+		$whole = implode('', $d);
+		$all = array_values(array_unique([$whole, (string)preg_replace('/(?<=[a-z]{3})(?:and|und)(?=[a-z]{3})/', '', $whole)]));   // "Sample & More"
+		for ($j = 0; $j < 2 * $n; $j++) {   // all places for the whole domain first, then for a part of it
+			$i = $j % $n;
+			$part = $j >= $n;
+			if (!$letter($i) || $letter($i - 1)) {
+				continue;
+			}
+			for ($k = $i, $s = ''; $k < $n && strlen($s) < strlen($whole); $k++) {
+				$x = mb_strtolower($c[$k], 'UTF-8');
+				$s .= $letter($k) ? ($plain[$x] ?? $x) : '';
+				if (in_array($s, $all, true) && $ends($k + 1)) {
+					return [$i, $k + 1];
+				}
+				// the name is the beginning of the domain: "Sample" and sample-nord.com, "Sampler" and samplers.com
+				if ($part && !$letter($k + 1) && str_starts_with($whole, $s) && (($k + 1 === $n && strlen($s) > 3) || (strlen($s) > 5 && strlen($whole) - strlen($s) < 3))) {
+					return [$i, $k + 1];
+				}
+				if (!str_starts_with($all[0], $s) && !str_starts_with($all[1] ?? $all[0], $s)) {
 					break;
 				}
 			}
-			if ($from === null) {
-				continue;
-			}
-			if ($from > 0 && self::isDepartment(implode(' ', array_slice($w, 0, $from)))) {
-				$w = array_slice($w, $from);
-			}
-			while (count($w) > 1 && self::isDepartment((string)end($w)) && !(str_starts_with($bare(implode('', $w)), $d) && strlen($bare(implode('', array_slice($w, 0, -1)))) < strlen($d))) {   // "Sample Accounting" from sample-accounting.com is called so
-				array_pop($w);
-			}
-			if (($s = self::name(implode(' ', $w))) !== '' && (count($parts) > 1 || count($w) < count(explode(' ', $p)))) {
-				return $s;
-			}
 		}
-		return Names::person($n) !== '' ? Names::listed($n) : self::name($n);   // "Muster, Max" and "Max Muster" are one sender (1.3.6.32, Jo)
+		if (count($d) > 1 && min(array_map('strlen', $d)) > 3 && preg_match('/(?<!\p{L})' . implode('(?!\p{L})(.*?)(?<!\p{L})', array_map(fn ($w) => preg_quote($w, '/'), $d)) . '(?!\p{L})/iu', $p, $m, PREG_OFFSET_CAPTURE)) {
+			$at = mb_strlen(substr($p, 0, $m[0][1]), 'UTF-8');   // "School "Anna Sample"" and school-sample.com
+			return [$at, $at + mb_strlen($m[0][0], 'UTF-8')];
+		}
+		return null;
 	}
 
 	private static function read(string $n): string {
