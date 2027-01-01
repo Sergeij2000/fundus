@@ -447,7 +447,7 @@ Fundus shows program files in color, in about 190 languages. In the filter you f
 
 ### Word, Excel and PowerPoint
 
-These files open in Nextcloud Office if it is set up on your server. Changes are saved there automatically.
+These files open in Nextcloud Office if it is set up on your server. Changes are saved there automatically. Fundus searches their text, also that of the old formats (`.doc`, `.xls`, `.ppt`) from Word 6 on. Files with a password are found by their name only.
 
 ### Searching in the document
 

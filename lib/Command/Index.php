@@ -161,6 +161,11 @@ class Index extends Command {
 		if ($br > 0) {
 			$output->writeln(sprintf('PDFs with a damaged text: %d are read again.', $br));
 		}
+		// Word, Excel and PowerPoint files of the old formats (1.3.6.79), once
+		$of = $steps(fn () => $this->indexer->rereadOffice(microtime(true) + 5));
+		if ($of > 0) {
+			$output->writeln(sprintf('Word, Excel and PowerPoint files of the old formats: %d are read now.', $of));
+		}
 		// the year of each document by the date on it (1.3.6.16), once
 		$dl = $steps(fn () => $this->indexer->redatePlaces(microtime(true) + 5), fn (int $n) => sprintf('  dates on the documents: %d entries looked at', $n));
 		// pictures whose type Nextcloud does not know: photos in the filing (1.3.5.10), once

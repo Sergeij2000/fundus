@@ -1864,28 +1864,41 @@ class Indexer {
 	 * PDF_SOUND: raised when the reader gets better, then it runs once more. @return ?int queued; null: done
 	 */
 	public function rereadBroken(float $deadline): ?int {
+		return $this->rereadOnce('pdf_sound', self::PDF_SOUND, fn (int $after, int $n) => $this->store->docsBroken($after, $n), $deadline);
+	}
+
+	private const OFFICE_READ = '1';   // 1.3.6.79: 1
+
+	/** Once after the update that reads old Office files: those known by name only are read (OldOffice). @return ?int queued; null: done */
+	public function rereadOffice(float $deadline): ?int {
+		return $this->rereadOnce('office_read', self::OFFICE_READ, fn (int $after, int $n) => $this->store->docsUnread($after, $n), $deadline);
+	}
+
+	/** One look through the entries a reader got better for, in steps; what is found goes on the list again. @param callable(int,int):array $find IndexStore::docsBroken() … @return ?int queued; null: done */
+	private function rereadOnce(string $key, string $version, callable $find, float $deadline): ?int {
 		$this->workerBusy = false;
-		if ($this->config->getAppValue('fundus', 'pdf_sound', '') === self::PDF_SOUND) {
+		if ($this->config->getAppValue('fundus', $key, '') === $version) {
 			return null;
 		}
 		if (!$this->lock->claim()) {
 			$this->workerBusy = true;
 			return -1;
 		}
+		$at = $key . '_last' . $version;
 		try {
 			$n = 0;
 			while (microtime(true) < $deadline) {   // commits: one per step of 500 entries, one for how far it is
-				$r = $this->store->docsBroken((int)$this->config->getAppValue('fundus', 'pdf_sound_last' . self::PDF_SOUND, '0'), 500);
+				$r = $find((int)$this->config->getAppValue('fundus', $at, '0'), 500);
 				if ($r['rows'] !== []) {
 					$this->readAgain($r['rows'], 'repair');
 					$n += count($r['rows']);
 				}
 				if ($r['seen'] < 500) {
-					$this->config->setAppValue('fundus', 'pdf_sound', self::PDF_SOUND);
-					$this->config->deleteAppValue('fundus', 'pdf_sound_last' . self::PDF_SOUND);
+					$this->config->setAppValue('fundus', $key, $version);
+					$this->config->deleteAppValue('fundus', $at);
 					return $n;
 				}
-				$this->config->setAppValue('fundus', 'pdf_sound_last' . self::PDF_SOUND, (string)$r['last']);
+				$this->config->setAppValue('fundus', $at, (string)$r['last']);
 			}
 			return $n;
 		} catch (\Throwable $e) {

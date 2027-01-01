@@ -92,6 +92,12 @@ class IndexJob extends TimedJob {
 		} catch (\Throwable $e) {
 			$this->logger->warning('Fundus: could not look for PDFs with a text of nonsense', ['exception' => $e]);
 		}
+		// Word, Excel and PowerPoint files of the old formats (1.3.6.79), once: until now in the index by name only
+		try {
+			$this->indexer->rereadOffice($until(60));
+		} catch (\Throwable $e) {
+			$this->logger->warning('Fundus: could not look for old Office files', ['exception' => $e]);
+		}
 		// the year of each document by the date on it (1.3.6.16), once
 		try {
 			$this->indexer->redatePlaces($until($this->indexer->queueCount() === 0 ? self::BUDGET_SECONDS : 120));

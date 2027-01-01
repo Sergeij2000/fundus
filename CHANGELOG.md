@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.79 — 2027-01-01
+**New**
+- The text of Word, Excel and PowerPoint files of the old formats (`.doc`, `.dot`, `.xls`, `.ppt`, from Word 6 on) is searched and used for the filing. No additional program is needed.
+- Templates and files with macros of the new formats are read, too.
+- Files already in the index are read once in the background.
+
 ## 1.3.6.78 — 2027-01-01
 **Senders**
 - Names and addresses printed over two lines, glued together or torn apart by a scan are read as one sender.

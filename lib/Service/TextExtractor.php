@@ -43,13 +43,17 @@ class TextExtractor {
 		'application/vnd.oasis.opendocument.presentation' => 'odf',
 	];
 
+	/** Word, Excel and PowerPoint up to 2003 (OldOffice, 1.3.6.79), and the new formats under another name: templates, with macros. By the ending, and by the type. */
+	public const OFFICE_ENDINGS = ['docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp', 'doc', 'dot', 'xls', 'xlt', 'ppt', 'pot', 'pps', 'docm', 'dotx', 'dotm', 'xlsm', 'xltx', 'xltm', 'pptm', 'potx', 'potm', 'ppsx', 'ppsm'];
+	public const OFFICE_OLD = ['application/msword', 'application/vnd.ms-excel', 'application/vnd.ms-powerpoint'];
+
 	/** Which kind of extraction a file gets, by MIME type and extension. */
 	public function kindFor(string $mime, string $name): string {
 		$ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
 		if ($ext === 'md' || $ext === 'markdown' || $mime === 'text/markdown') {
 			return 'markdown';
 		}
-		if (isset(self::OFFICE_MIMES[$mime]) || in_array($ext, ['docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp'], true)) {
+		if (isset(self::OFFICE_MIMES[$mime]) || in_array($mime, self::OFFICE_OLD, true) || in_array($ext, self::OFFICE_ENDINGS, true)) {
 			return 'office';
 		}
 		if ($mime === 'application/pdf' || $ext === 'pdf') {
@@ -123,6 +127,16 @@ class TextExtractor {
 					$res = array_merge($res, $this->mail((string)file_get_contents($path)));
 					break;
 				case 'office':
+					$head = (string)file_get_contents($path, false, null, 0, 512);
+					if (!str_starts_with($head, 'PK')) {   // an ending says little: by the first bytes (OldOffice, rule 6)
+						if (!OldOffice::is($head) && preg_match('/^\W*<(?:!doctype html|html|table|meta|head)/i', $head)) {
+							$res = array_merge($res, $this->html($this->readText($path)));   // a table saved by a web page as ".xls"
+							break;
+						}
+						$old = OldOffice::read($path);
+						$res = array_merge($res, ['title' => TitleFilter::useful($old['title']), 'text' => $old['text']]);
+						break;
+					}
 					if (!$this->zipAvailable()) {
 						return $this->skip($res, 'zip extension missing');
 					}

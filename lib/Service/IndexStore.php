@@ -1379,6 +1379,33 @@ class IndexStore {
 		return ['rows' => $out, 'last' => $owners === [] ? $after : max(array_keys($owners)), 'seen' => count($owners)];
 	}
 
+	/** Office files that are in the index by their name only, by file id (1.3.6.79: the old formats, and templates and files with macros). As docsBroken(). */
+	public function docsUnread(int $after, int $limit): array {
+		$qb = $this->db->getQueryBuilder();
+		$ends = array_map(fn ($e) => $qb->expr()->iLike('name', $qb->createNamedParameter('%.' . $e)), TextExtractor::OFFICE_ENDINGS);
+		$qb->select('file_id', 'owner')->from('fundus_docs')
+			->where($qb->expr()->gt('file_id', $qb->createNamedParameter($after, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->lt('file_id', $qb->createNamedParameter(MailService::BASE, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('status', $qb->createNamedParameter(self::STATUS_OK, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->neq('mimetype', $qb->createNamedParameter('httpd/unix-directory')))
+			->andWhere($qb->expr()->orX($qb->expr()->in('mimetype', $qb->createNamedParameter(TextExtractor::OFFICE_OLD, IQueryBuilder::PARAM_STR_ARRAY)), ...$ends))
+			->orderBy('file_id', 'ASC')->setMaxResults($limit);
+		$r = $qb->executeQuery();
+		$owners = [];
+		while ($row = $r->fetch()) {
+			$owners[(int)$row['file_id']] = (string)$row['owner'];
+		}
+		$r->closeCursor();
+		$text = $this->heads(array_keys($owners), 40, false);
+		$out = [];
+		foreach ($owners as $id => $owner) {
+			if (trim((string)($text[$id] ?? '')) === '') {
+				$out[] = ['file_id' => $id, 'owner' => $owner];
+			}
+		}
+		return ['rows' => $out, 'last' => $owners === [] ? $after : max(array_keys($owners)), 'seen' => count($owners)];
+	}
+
 	/**
 	 * Deletes terms that no entry uses any more (1.2.6.18), ids $after+1 … $after+$span, none above $top (a term
 	 * made after the clean-up started may be waiting for its postings). @return int terms deleted

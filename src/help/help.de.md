@@ -447,7 +447,7 @@ Programmdateien zeigt Fundus farbig, in rund 190 Sprachen. Im Filter findest du 
 
 ### Word, Excel und PowerPoint
 
-Diese Dateien öffnen sich in Nextcloud Office, wenn es auf deinem Server eingerichtet ist. Änderungen werden dort automatisch gesichert.
+Diese Dateien öffnen sich in Nextcloud Office, wenn es auf deinem Server eingerichtet ist. Änderungen werden dort automatisch gesichert. Ihren Text durchsucht Fundus, auch den der alten Formate (`.doc`, `.xls`, `.ppt`) ab Word 6. Dateien mit Passwort findest du nur über ihren Namen.
 
 ### Im Dokument suchen
 
