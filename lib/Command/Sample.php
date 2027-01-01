@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace OCA\Fundus\Command;
 
 use OCA\Fundus\Service\BinderService;
+use OCA\Fundus\Service\DocTypes;
 use OCA\Fundus\Service\IndexStore;
+use OCA\Fundus\Service\MailService;
 use OCA\Fundus\Service\Papers;
 use OCA\Fundus\Service\PrivacyService;
 use OCP\DB\QueryBuilder\IQueryBuilder;
@@ -37,6 +39,7 @@ class Sample extends Command {
 		$this->setName('fundus:sample')->setDescription('Write a mixture of documents (first page as text, no files) to check the recognition with; reads only, nothing private')
 			->addArgument('user', InputArgument::REQUIRED, 'Whose documents')
 			->addOption('number', null, InputOption::VALUE_REQUIRED, 'How many', '800')
+			->addOption('mails', null, InputOption::VALUE_NONE, 'Instead: who mails are from – each sender once, as written and as recognised, nothing of the mails themselves')
 			->addOption('part', null, InputOption::VALUE_REQUIRED, '1, 2, 3 …: another mixture, none of its documents in the one before', '1');
 	}
 
@@ -63,8 +66,50 @@ class Sample extends Command {
 		return array_merge($out, array_slice($rest, 0, $max - count($out)));
 	}
 
+	/** Every sender of mails once (1.3.6.80, Jo: mails from "Accounting - Sample Ltd" were filed under "Accounting"; the mixture of papers could not show it). */
+	private function mails(string $uid, OutputInterface $output): int {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('note')->selectAlias($qb->func()->max('file_id'), 'id')->selectAlias($qb->func()->count('file_id'), 'n')->from('fundus_docs')
+			->where($qb->expr()->eq('owner', $qb->createNamedParameter($uid)))->andWhere($qb->expr()->eq('kind', $qb->createNamedParameter(MailService::KIND)))->groupBy('note');
+		$r = $qb->executeQuery();
+		$all = $r->fetchAll();
+		$r->closeCursor();
+		usort($all, fn ($a, $b) => (int)$b['n'] <=> (int)$a['n']);
+		$n = 0;
+		foreach (array_chunk($all, 100) as $part) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('file_id', 'path', 'content')->from('fundus_docs')->where($qb->expr()->in('file_id', $qb->createNamedParameter(array_map(fn ($x) => (int)$x['id'], $part), IQueryBuilder::PARAM_INT_ARRAY)));
+			$r = $qb->executeQuery();
+			$text = [];
+			while ($x = $r->fetch()) {
+				if (!$this->privacy->isPrivate($uid, (string)$x['path'], (int)$x['file_id'])) {
+					$text[(int)$x['file_id']] = is_resource($x['content']) ? (string)stream_get_contents($x['content']) : (string)$x['content'];
+				}
+			}
+			$r->closeCursor();
+			$was = $this->store->classesOf(array_keys($text));
+			foreach ($part as $x) {
+				$id = (int)$x['id'];
+				if (!isset($text[$id])) {
+					continue;
+				}
+				$own = preg_match_all('/^From: (.*)$/m', explode(MailService::ATT_MARK, $text[$id])[0], $m) ? (string)end($m[1]) : '';
+				$output->writeln((string)json_encode(['n' => (int)$x['n'], 'name' => (string)$x['note'], 'from' => $own, 'was' => $was[$id][1] ?? '', 'now' => DocTypes::mailSender((string)$x['note'], $text[$id])],
+					JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE), OutputInterface::OUTPUT_RAW);
+				$n++;
+			}
+		}
+		if ($output instanceof ConsoleOutputInterface) {
+			$output->getErrorOutput()->writeln(number_format($n) . ' senders of mails written.');
+		}
+		return 0;
+	}
+
 	protected function execute(InputInterface $input, OutputInterface $output): int {
 		$uid = (string)$input->getArgument('user');
+		if ($input->getOption('mails')) {
+			return $this->mails($uid, $output);
+		}
 		$all = [];
 		for ($last = 0;;) {
 			$qb = $this->db->getQueryBuilder();

@@ -49,6 +49,9 @@ final class SenderName {
 		if (!$form && preg_match('#\p{L}\)? ?/|/ ?$#u', $n)) {
 			return false;
 		}
+		if (Firms::isDepartment($bare)) {
+			return false;   // "Accounting"
+		}
 		$small = 0;
 		foreach (explode(' ', $bare) as $w) {
 			$small += preg_match('/^\p{Ll}{2,}$/u', $w) && !DocWords::has('firmsmall', $w) && !DocWords::has('joins', $w) ? 1 : 0;

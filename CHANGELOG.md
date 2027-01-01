@@ -3,6 +3,15 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.80 — 2027-01-01
+**Senders**
+- A department is no sender: mails from "Accounting - Sample Ltd" are from "Sample". Where only the department is named, the web address of the sender counts.
+- The sender of a mail is looked up in its own address, no longer in addresses out of its attachments.
+- New word list "Departments" in "Document recognition".
+
+**New**
+- `occ fundus:sample --mails` lists the senders of all mails, as written and as recognised.
+
 ## 1.3.6.79 — 2027-01-01
 **New**
 - The text of Word, Excel and PowerPoint files of the old formats (`.doc`, `.dot`, `.xls`, `.ppt`, from Word 6 on) is searched and used for the filing. No additional program is needed.

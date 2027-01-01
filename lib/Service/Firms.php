@@ -18,6 +18,9 @@ namespace OCA\Fundus\Service;
  *  6. The words all stand in DocWords and can be changed: legal forms, joining words, small words, fillers, what ends a name.
  *  7. WHAT WAS CUT BEFORE. Rules look for their words in the sender and go on. Entries, aliases, tabs renamed, made firm or filled by hand know the short name: once() says
  *     which one a name had. Asked for only when nothing knows the whole name – two companies alike in their first words are two as soon as the reader says so.
+ *  9. WHAT IS NO PART OF IT (1.3.6.80, Jo: mails from "Accounting - Sample Online Ltd" lay in a tab "Accounting"): a name in parts – parted by a dash, a stroke, a colon, or
+ *     with one in brackets – is not simply its first part. A department (DocWords, 'department') is passed over wherever it stands; nothing but one is no name. ofMail(): the web
+ *     address says which part is the company, and that "Sample Accounting" from sample.com is "Sample".
  *  8. RECIPIENTS go by the same rules (1.3.6.70, Jo): one tab for all spellings, without the legal form. What PaperRoles reads and the properties show is the name
  *     as it is printed. recipient() says whether one is a company for sure; persons and practices are not touched.
  * Test: tests/server/firms.php
@@ -44,7 +47,7 @@ final class Firms {
 
 	/** The name a company is filed by; '' when there is none in it. */
 	public static function name(string $n): string {
-		return self::kept('name', $n, fn () => self::read($n));
+		return self::kept('name', $n, fn () => self::read(self::part($n)));
 	}
 
 	/** Worked out once per name: asked for every document, of far fewer names. */
@@ -55,6 +58,72 @@ final class Firms {
 			$kept[$at] = [];
 		}
 		return $kept[$at][$n] ??= $do();
+	}
+
+	/** The parts of a name, those in brackets last (rule 9). @return list<string> */
+	private static function parts(string $n): array {
+		preg_match_all('/\(([^()]{2,60})\)/u', $n, $in);
+		$out = preg_split('/\s+[-–—|·•\/]+\s+|\s*[|·•]\s*|:\s+/u', trim((string)preg_replace('/\([^()]*\)/u', ' ', $n))) ?: [];
+		return array_values(array_filter(array_map('trim', array_merge($out, $in[1])), fn ($p) => preg_match('/\p{L}{2}/u', $p) === 1));
+	}
+
+	/** Is this only what somebody does in a company: "Accounting", "Customer Service", "Your billing team"? */
+	public static function isDepartment(string $p): bool {
+		$words = preg_split('/[\s,.;&+\/]+/u', mb_strtolower($p, 'UTF-8'), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+		$is = array_filter($words, fn ($w) => DocWords::has('department', $w));
+		return $is !== [] && array_filter($words, fn ($w) => !DocWords::has('department', $w) && !DocWords::has('firmsmall', $w) && !DocWords::has('joins', $w) && !DocWords::has('nofirm', $w) && !DocWords::has('before', $w) && !DocWords::has('short', $w)) === [];
+	}
+
+	/** Rule 9: the part that is the company. Without a department in front all stays as it is, a slogan behind a dash is cut by read(). */
+	private static function part(string $n): string {
+		$all = self::parts($n);
+		if ($all === [] && !self::isDepartment($n)) {
+			return $n;
+		}
+		if (count($all) < 2) {
+			$comma = explode(',', $n, 2);   // "Accounting, Sample Ltd"
+			return self::isDepartment($n) ? '' : (isset($comma[1]) && self::isDepartment($comma[0]) ? trim($comma[1]) : $n);
+		}
+		if (!self::isDepartment($all[0]) && self::read($all[0]) !== '') {   // "Invoice | Sample Ltd"
+			return $n;
+		}
+		$left = array_values(array_filter($all, fn ($p) => !self::isDepartment($p)));
+		foreach ($left as $p) {
+			if (self::hasForm($p)) {
+				return $p;
+			}
+		}
+		return $left[0] ?? '';
+	}
+
+	/** The company a mail is from, by the name it gives and its address's domain, without the ending; '' none. */
+	public static function ofMail(string $n, string $domain): string {
+		$bare = fn (string $s): string => str_replace(['-', '&', '.', 'ä', 'ö', 'ü', 'ß'], ['', '', '', 'ae', 'oe', 'ue', 'ss'], mb_strtolower($s, 'UTF-8'));
+		$d = $bare($domain);
+		$parts = strlen($d) < 3 ? [] : self::parts($n);
+		foreach ($parts as $p) {
+			$w = explode(' ', $p);
+			$from = null;
+			foreach ($w as $i => $x) {
+				if (str_starts_with($bare(implode('', array_slice($w, $i))), $d) || (strlen($bare($x)) > 3 && str_starts_with($d, $bare($x)))) {
+					$from = $i;
+					break;
+				}
+			}
+			if ($from === null) {
+				continue;
+			}
+			if ($from > 0 && self::isDepartment(implode(' ', array_slice($w, 0, $from)))) {
+				$w = array_slice($w, $from);
+			}
+			while (count($w) > 1 && self::isDepartment((string)end($w)) && !(str_starts_with($bare(implode('', $w)), $d) && strlen($bare(implode('', array_slice($w, 0, -1)))) < strlen($d))) {   // "Sample Accounting" from sample-accounting.com is called so
+				array_pop($w);
+			}
+			if (($s = self::name(implode(' ', $w))) !== '' && (count($parts) > 1 || count($w) < count(explode(' ', $p)))) {
+				return $s;
+			}
+		}
+		return Names::person($n) !== '' ? Names::listed($n) : self::name($n);   // "Muster, Max" and "Max Muster" are one sender (1.3.6.32, Jo)
 	}
 
 	private static function read(string $n): string {
