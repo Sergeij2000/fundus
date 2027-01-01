@@ -14,7 +14,7 @@ namespace OCA\Fundus\Service;
  */
 class DocTypes {
 	/** Raise to classify every entry anew (IndexStore::fillClasses). */
-	public const RULE = '20';   // 20: a name does not end behind a title (1.3.6.63); 19: senders with their whole name, a booking is a journey only with signs of one (1.3.6.61); 18: a paper is what it says of itself (PaperKind, 1.3.6.60); 16: a bank's paper is no invoice, securities are a kind (1.3.6.56); 15: by the place on the sheet (1.3.6.38); 14: persons by Names, no street as a sender (1.3.6.32); 13: what a statement is, told in one place (Slots::isStatement(), 1.3.6.29); 12: a statement's sender is its bank (1.3.6.28); 11: both languages from one table (DocWords, 1.3.5.26); 10: a sender from a web address as the text writes it ("n-tv", 1.3.5.3); 9: no areas (1.2.7.4) – everything recognised anew, the column emptied; 2: areas, the property-management types, the admin's list (1.2.6.38); 3: the subject (1.2.6.45); 4: mail attachments, addresses, mended subjects and senders (1.2.6.46); 5: no thin subjects, numbers, no type word in a sender (1.2.6.47); 6: no sentences as subject (1.2.6.49); 7: a mail's number in its heading (1.2.6.51); 8: the matter's number by type (1.2.6.52)
+	public const RULE = '21';   // 21: names with all their parts (Names, rule 8; 1.3.6.66); 20: a name does not end behind a title (1.3.6.63); 19: senders with their whole name, a booking is a journey only with signs of one (1.3.6.61); 18: a paper is what it says of itself (PaperKind, 1.3.6.60); 16: a bank's paper is no invoice, securities are a kind (1.3.6.56); 15: by the place on the sheet (1.3.6.38); 14: persons by Names, no street as a sender (1.3.6.32); 13: what a statement is, told in one place (Slots::isStatement(), 1.3.6.29); 12: a statement's sender is its bank (1.3.6.28); 11: both languages from one table (DocWords, 1.3.5.26); 10: a sender from a web address as the text writes it ("n-tv", 1.3.5.3); 9: no areas (1.2.7.4) – everything recognised anew, the column emptied; 2: areas, the property-management types, the admin's list (1.2.6.38); 3: the subject (1.2.6.45); 4: mail attachments, addresses, mended subjects and senders (1.2.6.46); 5: no thin subjects, numbers, no type word in a sender (1.2.6.47); 6: no sentences as subject (1.2.6.49); 7: a mail's number in its heading (1.2.6.51); 8: the matter's number by type (1.2.6.52)
 
 	// the words themselves, German and English: DocWords, nowhere else (1.3.5.26)
 
@@ -417,19 +417,31 @@ class DocTypes {
 		$n = Names::joined(trim(preg_replace('/\s+/u', ' ', preg_replace('/["“”„<>]|\(.*?\)/u', ' ', $n))));
 		$keep = [];
 		$all = explode(' ', $n);
+		$skip = 0;
+		$open = false;   // behind a title: the name is still to come (Names, rule 8)
 		foreach ($all as $i => $w) {
+			if ($skip > 0) {
+				$skip--;
+				continue;
+			}
+			if (($t = Names::titles($all, $i)) > 0) {
+				array_push($keep, ...array_slice($all, $i, $t));
+				$skip = $t - 1;
+				$open = true;
+				continue;
+			}
 			$lw = mb_strtolower(rtrim($w, ',.'), 'UTF-8');
 			// numbers before the name ("24 Firma 1 MUSTER …" – a date's end and a list number, 1.2.6.46): left out; so is a
 			// document's word before it ("Rechnung Apple Distribution …" → "Apple", 1.2.6.47)
 			if ($keep === [] && (!preg_match('/\p{L}/u', $w) || isset(self::docWords()[$lw]))) {
 				continue;
 			}
-			if ($keep !== [] && preg_match('/^(?:und|and|&|\+)$/iu', $w) && self::isTitle($all[$i + 1] ?? '')) {
+			if ($keep !== [] && preg_match('/^(?:und|and|&|\+)$/iu', $w) && Names::titles($all, $i + 1) > 0) {
 				$keep[] = $w;   // "Praxis Dr. Meise und Dr. Amsel" (1.3.6.63)
 				continue;
 			}
 			// "Electro-Handelsgesellschaft", "Vertriebsgesellschaft": the kind of company, not its name
-			if ($w === '' || in_array($lw, DocWords::words('short'), true) || preg_match('/(?<!\p{L})(?:' . DocWords::of('firmkind') . ')(?!\p{L})/u', $lw)) {
+			if ($w === '' || ($keep === [] || !self::goesOn($keep)) && in_array($lw, DocWords::words('short'), true) || preg_match('/(?<!\p{L})(?:' . DocWords::of('firmkind') . ')(?!\p{L})/u', $lw)) {
 				// "Immobilienverwaltungsgesellschaft": the trade before it is part of the name (1.2.6.45)
 				if (preg_match('/^(\p{L}{6,}?)s?-?gesellschaft/iu', rtrim($w, ',.'), $m) && !preg_match('/handels|vertriebs|holding|beteiligungs|^verwaltungs$/u', mb_strtolower($m[1], 'UTF-8') . 's')) {
 					$keep[] = $m[1];
@@ -443,8 +455,11 @@ class DocTypes {
 				continue;
 			}
 			$keep[] = rtrim($w, ',');
-			$and = preg_match('/^(?:und|and|&|\+)$/iu', $all[$i + 1] ?? '') && self::isTitle($all[$i + 2] ?? '') && !str_ends_with($w, ',');
-			if (count($keep) >= 2 && !$and && (str_ends_with($w, ',') || !self::goesOn($keep)) || count($keep) === 14) {
+			$open = false;
+			$next = str_ends_with($w, ',') ? '' : (string)($all[$i + 1] ?? '');
+			$on = $next !== '' && (self::goesOn($keep) || Names::isSmall($next) || Names::isGeneration($next) || Names::titles($all, $i + 1) > 0
+				|| (preg_match('/^(?:und|and|&|\+)$/iu', $next) && Names::titles($all, $i + 2) > 0));
+			if ((count($keep) >= 2 && !$on) || count($keep) >= 20) {
 				break;
 			}
 		}
@@ -454,7 +469,7 @@ class DocTypes {
 			$keep[$i] = (string)preg_replace('/(\p{L}{3}(ung|heit|keit|schaft|ion|ität))s-?$/u', '$1', rtrim($keep[$i], ',.'));
 		}
 		$s = trim(implode(' ', $keep), " ,.-");
-		if (self::isTitle((string)end($keep))) {
+		if ($open) {
 			return '';   // "Praxis Dr. med.": whose? Half a name would put all doctors into one tab
 		}
 		// a name needs letters, and no sentence start ("Sehr", "Ihre")
@@ -469,17 +484,10 @@ class DocTypes {
 		return preg_match('/^(\S+ (\p{L}+))[ \-]\p{L}/u', $n, $m) && self::goesOn([$m[1], $m[2]]) ? $m[1] : '';
 	}
 
-	/** "Dr.", "med.", "Dr.med.", "Dipl.-Ing.": titles alone, the name is still to come. The words: DocWords, 'title' and 'faculty'. */
-	public static function isTitle(string $w): bool {
-		$p = preg_split('/[.\-]+/u', mb_strtolower($w, 'UTF-8'), -1, PREG_SPLIT_NO_EMPTY) ?: [];
-		$all = array_map(fn ($x) => mb_strtolower($x, 'UTF-8'), array_merge(DocWords::words('title'), DocWords::words('faculty')));
-		return $p !== [] && array_diff($p, $all) === [];
-	}
-
 	/** Is a name unfinished behind these words? @param list<string> $keep */
 	private static function goesOn(array $keep): bool {
 		$w = (string)end($keep);
-		return self::isTitle($w) || preg_match('/^\p{Ll}{2,4}$|^(?:\p{L}|St)\.$|^[&+]$/u', $w) === 1 || DocWords::has('given', mb_strtolower($w, 'UTF-8'));
+		return preg_match('/^\p{Ll}{2,4}$|^(?:\p{L}|St)\.$|^[&+]$/u', $w) === 1 || Names::isSmall($w) || DocWords::has('given', mb_strtolower($w, 'UTF-8'));
 	}
 
 	/**

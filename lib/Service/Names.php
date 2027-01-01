@@ -17,6 +17,13 @@ namespace OCA\Fundus\Service;
  *  4. Whom a paper is for and from whom it is says its place on the sheet: PaperRoles (1.3.6.38). Here only who signed a letter: sender(). In doubt: none.
  *  5. Rules saved before 1.3.6.32 may hold "Muster Max" out of a mail from "Muster, Max": said() keeps finding them.
  *  6. The words this goes by stand in DocWords, given names as well. No database, no settings here.
+ *  8. What belongs to a name besides its words (1.3.6.66, Jo: "this concerns many names … in other countries similar parts may exist"). In this order: TITLES, any
+ *     number of them, each with what goes with it ("Prof. Dr. med. dent.", "Dr. h.c. mult.", "Dipl.-Ing. (FH)", "Ing. E-Technik", "Mag.a", "JUDr. et Mgr.",
+ *     "Dott.ssa", "mgr inż."), given names, small words ("von der", "Graf zu"), the family name – with its own small word when that has a capital ("Van Der
+ *     Velde" is found under V) –, FATHER OR SON ("jun.", "III"), degrees BEHIND the name ("MBA", "Ph.D."). A title never ends a name; it is shown with it,
+ *     "med." and the like make no second person. Degrees behind are left out. Not told apart, for nothing on the paper says so: a family name that comes first
+ *     without a comma (Hungary, China), two family names without a known given name before them (Spain).
+ *     Sources: W3C "Personal names around the world"; oesterreich.gv.at, muni.cz and Wikipedia ("Pre-nominal letters") on titles.
  *  7. "*" stands for whatever follows (1.3.6.40, Jo: "Sample, Erika" and "Sample, Erika Maria Luise" are one person; a wildcard instead of putting tabs together):
  *     "Sample, Erika*" is everybody of that family whose given names begin so, "Sample, Erika und Max" as well (1.3.6.45, Jo; before, a couple was left out), "North*" every name that begins so. fits(): this whole name; hits(): somewhere
  *     in a text. The name without the star (tame()) is what the tab is called and known by.
@@ -25,8 +32,66 @@ namespace OCA\Fundus\Service;
 final class Names {
 	private const WORD = '\p{Lu}[\p{L}\'’\-]*\p{L}';
 
+	/** One title with all that goes with it, and the blank behind (rule 8). */
 	private static function title(): string {
-		return '(?:(?:' . DocWords::of('title') . ')\.?(?:-?Ing\.?)?(?: ?(?:' . DocWords::of('faculty') . ')\.)*[ ]+)';
+		static $re = [];
+		$k = DocWords::of('title') . DocWords::of('titledot') . DocWords::of('faculty') . DocWords::of('subject_of');
+		return $re[$k] ??= '(?:(?:(?:' . DocWords::of('title') . ')(?:\.(?:in|a|ssa)(?![\p{L}]))?\.?|(?:' . DocWords::of('titledot') . ')\.(?:(?:in|a)\.?(?![\p{L}]))?)'   // "Dr.", "Dr.in", "Ing."
+			. '(?:(?<=\.)[-–]\p{Lu}\p{L}*\.?|[-–]\p{Lu}\p{L}*\.|(?<=Dipl)-\p{Lu}\p{L}*)*'   // "Dipl.-Ing.", "Univ.-Prof.", "Dipl-Ing" – not "RA-MICRO"
+			. '(?: ?(?:' . DocWords::of('faculty') . ')(?:\.|(?= ))| ?\(\p{L}[\p{L}. ]{0,12}\)| (?:' . DocWords::of('subject_of') . ')(?= (?!' . DocWords::of('forms') . ')\p{Lu}\p{L}))*'
+			. '(?: et)?[ ]+)';
+	}
+
+	/** How many of these words, from $i on, are titles; the name is still to come then. @param list<string> $words */
+	public static function titles(array $words, int $i = 0): int {
+		$s = implode(' ', array_slice($words, $i)) . ' ';
+		$all = mb_strtoupper($s, 'UTF-8') === $s ? 'i' : '';   // "DR. MED. MEISE"
+		return preg_match('/^' . self::title() . '+/u' . $all, $s, $m) === 1 ? count(explode(' ', trim(preg_replace('/ +/', ' ', $m[0]) ?? $m[0]))) : 0;
+	}
+
+	/** Does this line break off behind a title, "Praxis Dr. med.", or is it nothing but one? */
+	public static function unfinished(string $line): bool {
+		$w = preg_split('/\s+/u', trim($line), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+		for ($i = 0; $i < count($w); $i++) {
+			if (($n = self::titles($w, $i)) > 0) {
+				if ($i + $n === count($w)) {
+					return true;
+				}
+				$i += $n - 1;
+			}
+		}
+		return false;
+	}
+
+	/** "jun.", "III" behind the name. */
+	private static function generation(): string {
+		return '(?:' . DocWords::of('generation') . ')\.?';
+	}
+
+	public static function isGeneration(string $w): bool {
+		return preg_match('/^' . self::generation() . '$/u', $w) === 1;
+	}
+
+	/** A family name, with the small words written with a capital: "Van Der Velde", "De Vries". */
+	private static function family(): string {
+		return '(?:' . self::capital() . ' )*(?!' . self::generation() . '(?: |$))' . self::WORD;
+	}
+
+	private static function capital(): string {
+		static $re = [];
+		$k = DocWords::of('small');
+		return $re[$k] ??= '(?:' . (implode('|', array_map('ucfirst', preg_grep('/^(?!das$|des$)\p{Ll}{2,5}$/u', DocWords::words('small')) ?: [])) ?: '(?!)') . ')';
+	}
+
+	/** Does a name go on behind or with this word? "von", "Van". */
+	public static function isSmall(string $w): bool {
+		return preg_match('/^(?:' . self::small() . '|' . self::capital() . ')$/u', $w) === 1;
+	}
+
+	/** Without the degrees behind it: "Erika Muster, M.Sc., MBA" → "Erika Muster". */
+	private static function bare(string $n): string {
+		$t = preg_replace('/(?:,? (?:' . DocWords::of('aftername') . ')\.?)+$/u', '', $n) ?? $n;
+		return str_contains($t, ' ') ? $t : $n;
 	}
 
 	/** "von", "de": between given name and family name. */
@@ -41,16 +106,21 @@ final class Names {
 	/** "Muster, Max-Peter Dr." → "Dr. Max-Peter Muster"; anything else as it is. $known: it is a person's name for sure (entered as a recipient). */
 	public static function natural(string $n, bool $known = false): string {
 		$n = trim(preg_replace('/\s+/u', ' ', trim($n, " \t\n\r\"'„“”")) ?? $n);
+		if (($t = self::bare($n)) !== $n && ($known || self::person($t) !== '')) {
+			$n = $t;
+		}
+		$n = preg_replace('/^([^,]+,[^,]+), ?(?=' . self::title() . '+$)/u', '$1 ', $n . ' ') ?? $n;   // "Muster, Max, Dr."
+		$n = trim($n);
 		if (substr_count($n, ',') !== 1) {
 			return $n;
 		}
-		$given = '(?:' . self::WORD . '|\p{Lu}\.?|und|&)';
-		$family = $known ? '[\p{L}\'’\- ]+?' : self::part() . self::WORD;
-		if (!preg_match('/^(' . $family . ') ?, ?(' . self::title() . '*)(' . $given . '(?: ' . $given . '){0,4})((?: ' . self::small() . ')*)((?: (?:' . DocWords::of('title') . ')\.?)*)$/u', $n, $m)
+		$given = '(?!' . self::generation() . '(?: |$))(?:' . self::WORD . '|\p{Lu}\.?|und|&)';
+		$family = $known ? '[\p{L}\'’\- ]+?' : self::part() . self::family();
+		if (!preg_match('/^(' . $family . ') ?, ?(' . self::title() . '*)(' . $given . '(?: ' . $given . '){0,4})((?: ' . self::small() . ')*)((?: ' . self::generation() . ')?)((?: ' . self::title() . '+)?) ?$/u', $n . ' ', $m)
 			|| preg_match('/(?<!\p{L})(?:' . DocWords::of('forms') . ')(?!\p{L})/u', $n) || (!$known && self::noPerson($n))) {
 			return $n;
 		}
-		return implode(' ', array_filter(array_map('trim', [$m[5], $m[2], $m[3], $m[4], $m[1]]), fn ($x) => $x !== ''));
+		return implode(' ', array_filter(array_map('trim', [$m[6], $m[2], $m[3], $m[4], $m[1], $m[5]]), fn ($x) => $x !== ''));
 	}
 
 	// ------------------------------------------------------------------ rule 7
@@ -124,7 +194,7 @@ final class Names {
 		if ($known && $t === trim($n) && str_contains($t, ',')) {
 			return $t;
 		}
-		return preg_match('/^(.+?)((?: ' . self::small() . ')*) (' . self::WORD . ')$/u', $t, $m) ? $m[3] . ', ' . $m[1] . $m[2] : $t;
+		return preg_match('/^(' . self::title() . '*)(.+?)((?: ' . self::small() . ')*) (' . self::family() . ')((?: ' . self::generation() . ')?)$/u', $t, $m) ? $m[4] . ', ' . $m[1] . $m[2] . $m[3] . $m[5] : $t;
 	}
 
 	/** Was it written with the family name first, and turned round? */
@@ -169,7 +239,7 @@ final class Names {
 		if (self::turned($n)) {
 			return $u;
 		}
-		if (!preg_match('/^(' . self::title() . '*)(' . self::WORD . ')((?: (?:' . self::WORD . '|\p{Lu}\.)){0,2}) ' . self::part() . self::WORD . '$/u', $u, $m) || self::noPerson($u)) {
+		if (!preg_match('/^(' . self::title() . '*)(' . self::WORD . ')((?: (?!(?:' . self::capital() . '|' . self::small() . ') )(?:' . self::WORD . '|\p{Lu}\.)){0,2}) ' . self::part() . self::family() . '(?: ' . self::generation() . ')?$/u', $u, $m) || self::noPerson($u)) {
 			return '';
 		}
 		foreach (array_merge([$m[2]], array_filter(explode(' ', trim($m[3])))) as $w) {
@@ -182,7 +252,7 @@ final class Names {
 
 	/** The ways a person's name may stand on a paper, as Slots::core() writes them, the usual one first. @return list<string> */
 	public static function forms(string $w): array {
-		$out = [$first = Slots::core(self::natural($w, true)), Slots::core($w)];
+		$out = [$first = Slots::core($n = self::natural($w, true)), Slots::core($w), Slots::core($n, true)];   // the last one as it was kept until 1.3.6.65
 		$t = explode(' ', $first);
 		if (count($t) > 1) {
 			$last = array_pop($t);
@@ -255,7 +325,7 @@ final class Names {
 	private static function inAddress(array $lines): array {
 		$l = self::filled($lines);
 		$one = '\p{Lu}[\p{L}\'’\-]+';
-		$name = '/^' . self::title() . "*$one(?: (?:\p{Lu}\.|von|van|de|der|und|u\.|&|$one)){0,4} $one$/u";
+		$name = '/^' . self::title() . "*$one(?: (?:\p{Lu}\.|" . self::small() . "|und|u\.|&|$one)){0,4} $one(?: " . self::generation() . ')?$/u';
 		$out = [];
 		foreach ($l as $i => $x) {
 			$said = preg_match('/^(?:an )?(?:' . self::form() . '|an|to)\.?(?: und (?:' . self::form() . '))?[:.]?$/iu', $l[$i - 1] ?? '') === 1;

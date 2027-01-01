@@ -89,8 +89,8 @@ final class Slots {
 	}
 
 	/** A name without what stands around it now and then, as norm() writes it, without the outer spaces. */
-	public static function core(string $words): string {
-		$n = trim(Alike::norm($words));
+	public static function core(string $words, bool $old = false): string {
+		$n = trim($old ? Alike::norm($words) : self::plainTitles(Alike::norm($words)));
 		$c = trim(preg_replace('/ +/', ' ', preg_replace('/(?<!\S)(?:' . DocWords::normed('around') . ')(?!\S)/u', '', $n) ?? $n) ?? $n);
 		return str_contains($c, ' ') || $c === $n ? $c : $n;   // one word left of several says too little: "Praxis Beispiel" stays whole
 	}
@@ -136,8 +136,18 @@ final class Slots {
 		return self::plainText(Alike::norm($t === trim($n) ? $n : $n . ' ' . $t));
 	}
 
+	/** "dr rer nat habil" → "dr", "dipl ing" → nothing, in a text made by Alike::norm(): what stands behind a title makes nobody else (Names, rule 8). */
+	private static function plainTitles(string $norm): string {
+		if (!preg_match('/ (?:dr|mag|prof|dipl|doz|ing) /', $norm)) {
+			return $norm;
+		}
+		$f = '(?: (?:' . DocWords::normed('faculty') . '|fh|et)(?: (?:' . DocWords::normed('subject_of') . '))?)+';
+		return preg_replace(['/ priv(?: doz)(?= )| dipl' . $f . '(?= )| ing (?:' . DocWords::normed('subject_of') . ')(?= )/u', '/( dr| mag| prof)(?: in| a)?(?:' . $f . ')?(?= )/u'], ['', '$1'], $norm) ?? $norm;
+	}
+
 	/** A text (made by Alike::norm()) as core() writes names. */
 	public static function plainText(string $norm): string {
+		$norm = self::plainTitles($norm);
 		return preg_replace('/ (?:' . DocWords::normed('around') . ')(?= )/u', '', $norm) ?? $norm;
 	}
 

@@ -3,6 +3,15 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.66 — 2027-01-01
+**Changed**
+- Names are read with everything that belongs to them: chains of titles with subject, brackets and female forms ("Prof. Dr. med. dent.", "Dipl.-Ing. (FH)", "Ing. E-Technik", "Mag.a"), titles of other countries ("MUDr.", "mgr inż.", "Dott.ssa", "drs."), "Graf von", "von und zu", "Van Der", "dos", and "jun.", "III" behind the name. A name never ends behind a title.
+- "Dr. med. Erika Sample" and "Dr. Erika Sample" are one person; "Max Sample jun." is somebody else than "Max Sample". Degrees behind the name ("MBA", "Ph.D.") are left out.
+- A title on a line of its own above the name belongs to the name.
+
+**Added**
+- Document recognition: lists for titles that need their full stop, subjects behind "Ing.", degrees behind the name, and father or son.
+
 ## 1.3.6.65 — 2027-01-01
 **Added**
 - Chrome on a Mac: a double tap on the Magic Mouse or trackpad enlarges the PDF or photo in the viewer, the next one brings it back. Over the rest of the app it does nothing.

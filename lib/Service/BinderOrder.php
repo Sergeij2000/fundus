@@ -494,7 +494,7 @@ trait BinderOrder {
 	 */
 	private function oneSpelling(string $uid, array $v): array {
 		// "Praxis Dr. med. Meise" and "Dr. Meise" are one (DocWords, 'around')
-		$key = fn (string $n): string => Slots::isDoctor($n) ? '+' . Slots::core(Names::natural($n)) : preg_replace('/(?<=\p{L}) (?:' . DocWords::normed('forms') . ')$/u', '', Slots::nameKey($n)) ?? '';   // in capitals the legal form is not told from a word: "SAMPLE GMBH"
+		$key = fn (string $n): string => Slots::isDoctor($n) || Names::person($n) !== '' ? '+' . Slots::core(Names::natural($n)) : preg_replace('/(?<=\p{L}) (?:' . DocWords::normed('forms') . ')$/u', '', Slots::nameKey($n)) ?? '';   // in capitals the legal form is not told from a word: "SAMPLE GMBH"
 		if (!isset($this->spelled[$uid])) {
 			$best = [];
 			$rank = fn (string $n): array => [preg_match('/\p{Ll}/u', $n), substr_count($n, '-'), preg_match_all('/(?<!\p{L})\p{Lu}/u', $n), Slots::isDoctor($n) ? mb_strlen($n, 'UTF-8') : 0];   // of a doctor the fullest name
