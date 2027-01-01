@@ -867,7 +867,7 @@
 			const namesOf = (l, add, away) => level(l, (x) => Object.assign(x, { names: without(x.names, away).concat(add.filter((y) => !(x.names || []).includes(y))) }), () => o.levelNames(l.k, add, away));
 			// "Comes in": its lines (01-lines.js), each with how many documents it brings
 			const keepLines = linesKeep[n.id] = linesKeep[n.id] || {};
-			row(t('Comes in'), window.FundusRuleLines({ tr: t, rules: r, keep: keepLines, save, again: redraw, levels: (info.levels || []).filter((x) => x.kind === 'name'), known: o.known, own: o.template, count: lineCount(n, r),
+			row(t('Comes in'), window.FundusRuleLines({ tr: t, rules: r, keep: keepLines, save, again: redraw, levels: (info.levels || []).filter((x) => x.kind === 'name'), known: o.known, own: o.template, kinds: Object.fromEntries((info.types || []).map((x) => [x.id, x.name])), count: lineCount(n, r),
 				also: o.levelAlso && o.levelNames ? (k, name, add, away, fresh) => {
 					if (fresh) {
 						namesOf({ k }, [name], []);
@@ -928,11 +928,7 @@
 			// everything seldom needed behind "More"; what is set there is said on it, so nothing works unseen
 			const rest = el('div', 'fundus-bd-more');
 			const tops = info.nodes.filter((x) => x.depth === 1 && !n.path.startsWith(x.path + ' › ') && x.id !== n.id && !x.auto);
-			const typesSet = (r.types || []).map((id) => ((info.types || []).find((x) => x.id === id) || { name: id }).name);
 			const set = [];
-			if (typesSet.length) {
-				set.push(t('Only types') + ': ' + typesSet.join(', '));
-			}
 			if (tops.some((x) => (r.except || []).includes(x.id))) {
 				set.push(t('Not from') + ': ' + tops.filter((x) => (r.except || []).includes(x.id)).map((x) => x.name).join(', '));
 			}
@@ -964,12 +960,6 @@
 			});
 			rest.hidden = !moreOpen;
 			into = rest;
-			// document types are no longer chosen here (1.3.6.14, Jo: never used them in rules); those set before go on working and can be taken away
-			if (typesSet.length) {
-				const wrap = el('div', 'fundus-bd-chipbox');
-				r.types.forEach((id, i) => wrap.appendChild(chipOf('fundus-bd-chip-types', typesSet[i], null, () => save({ types: r.types.filter((y) => y !== id) }))));
-				row(t('Only types'), wrap, info1('types', t('Set in an earlier version: only documents of these kinds come here by the rules. Take one away and it no longer counts.')));
-			}
 			// not what lies in another binder (only binders at the top, not its own)
 			if (tops.length) {
 				row(t('Not from'), multi('except', tops, r.except || [], t('– none –'), (v) => save({ except: v })), info1('except', t('What already lies in the binders ticked here does not come here as well.')));

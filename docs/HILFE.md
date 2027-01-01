@@ -167,7 +167,7 @@ Die Vorlage **Privatperson** besteht aus sieben Ordnern wie im Regal: 1 Finanzen
 
 Einen eigenen Ordner legst du mit **Neuer Ablageordner** an. Unter **Regeln** stehen zwei Zeilen:
 
-- **Hinein kommt:** die Zeilen, nach denen Dokumente hierher kommen, siehe [unten](#fh-rule-lines).
+- **Hinein kommt:** die Zeilen, nach denen Dokumente hierher kommen, siehe [unten](#fh-rule-lines). Steht dort „Nimmt jedes Dokument dieser Art auf, egal von wem“, liegt zum Beispiel jede Rechnung in diesem Register. Mit × dahinter nimmst du das weg.
 - **Sortiert nach:** die Stufen im Ordner, zum Beispiel Empfänger, Arzt und Jahr. Eigene Stufen legst du dort mit **Eigene Stufe …** an, siehe [unten](#fh-levels). Ein Tipp auf eine Stufe zeigt ihre Namen oder Wörter, dort kannst du sie ergänzen und entfernen. Den **Empfänger** liest Fundus selbst aus der Anschrift. Personen stehen in der Ablage als „Muster, Max“, auch als **Absender**: So liegen alle Vornamen eines Nachnamens beieinander. „Max Muster“ und „Muster, Max“ sind dieselbe Person. Namen, die nur im Text vorkommen, zählen nicht als Empfänger. Was du bei der Stufe **Empfänger** einträgst, findet Fundus zusätzlich im Dateinamen oder Titel und als Patient: Ein Befund über Erika kommt zu Erika, auch wenn er an eine Praxis adressiert ist. Register mit Kontonummern nennen den Inhaber, wenn er nicht der Empfänger der Auszüge ist.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-binder-rules-dark.webp"><img src="../img/help/de-binder-rules-light.webp" alt="Die Regeln eines Ablageordners" width="70%"></picture>

@@ -866,7 +866,7 @@
 			const namesOf = (l, add, away) => level(l, (x) => Object.assign(x, { names: without(x.names, away).concat(add.filter((y) => !(x.names || []).includes(y))) }), () => o.levelNames(l.k, add, away));
 			// "Comes in": its lines (01-lines.js), each with how many documents it brings
 			const keepLines = linesKeep[n.id] = linesKeep[n.id] || {};
-			row(t('Comes in'), window.FundusRuleLines({ tr: t, rules: r, keep: keepLines, save, again: redraw, levels: (info.levels || []).filter((x) => x.kind === 'name'), known: o.known, own: o.template, count: lineCount(n, r),
+			row(t('Comes in'), window.FundusRuleLines({ tr: t, rules: r, keep: keepLines, save, again: redraw, levels: (info.levels || []).filter((x) => x.kind === 'name'), known: o.known, own: o.template, kinds: Object.fromEntries((info.types || []).map((x) => [x.id, x.name])), count: lineCount(n, r),
 				also: o.levelAlso && o.levelNames ? (k, name, add, away, fresh) => {
 					if (fresh) {
 						namesOf({ k }, [name], []);
@@ -927,11 +927,7 @@
 			// everything seldom needed behind "More"; what is set there is said on it, so nothing works unseen
 			const rest = el('div', 'fundus-bd-more');
 			const tops = info.nodes.filter((x) => x.depth === 1 && !n.path.startsWith(x.path + ' › ') && x.id !== n.id && !x.auto);
-			const typesSet = (r.types || []).map((id) => ((info.types || []).find((x) => x.id === id) || { name: id }).name);
 			const set = [];
-			if (typesSet.length) {
-				set.push(t('Only types') + ': ' + typesSet.join(', '));
-			}
 			if (tops.some((x) => (r.except || []).includes(x.id))) {
 				set.push(t('Not from') + ': ' + tops.filter((x) => (r.except || []).includes(x.id)).map((x) => x.name).join(', '));
 			}
@@ -963,12 +959,6 @@
 			});
 			rest.hidden = !moreOpen;
 			into = rest;
-			// document types are no longer chosen here (1.3.6.14, Jo: never used them in rules); those set before go on working and can be taken away
-			if (typesSet.length) {
-				const wrap = el('div', 'fundus-bd-chipbox');
-				r.types.forEach((id, i) => wrap.appendChild(chipOf('fundus-bd-chip-types', typesSet[i], null, () => save({ types: r.types.filter((y) => y !== id) }))));
-				row(t('Only types'), wrap, info1('types', t('Set in an earlier version: only documents of these kinds come here by the rules. Take one away and it no longer counts.')));
-			}
 			// not what lies in another binder (only binders at the top, not its own)
 			if (tops.length) {
 				row(t('Not from'), multi('except', tops, r.except || [], t('– none –'), (v) => save({ except: v })), info1('except', t('What already lies in the binders ticked here does not come here as well.')));
@@ -1696,6 +1686,7 @@
  *     o.count(i)  how many documents the line at place i of FundusRuleLines.of(rules) brings: a number, null still being counted, false that failed, '' not counted here
  *     o.levels    the levels that take a name [{ id, name }] – recipient, sender, doctor, one's own …
  *     o.known(level id, typed)  the names there are (js/ask 06-names.js); none: the template, it knows nobody's papers
+ *     o.kinds     id → name of the kinds of document (rule 5)
  *     o.own       "{own}" may be entered as a sender (the template)
  *
  * RULES
@@ -1705,6 +1696,9 @@
  *  2. "-" before a word: must not be there. "@" or a web address: a sender, too.
  *  3. A word or folder left typed is taken like Enter (nothing typed is lost); the × or Esc: nothing. There is never an empty line.
  *  4. Several words divided by ";": each a line of its own at "+ or …", all in the line at "+ and …".
+ *  5. Nothing works unseen (1.3.6.73, Jo: all Apple receipts lay in a tab "Accounting" too, and nobody could tell why). A tab made by a proposal asks for a sender AND
+ *     for invoices. The sender taken away, it took every invoice there was, and "invoices" stood folded away behind "More". Now the kinds stand right here, said in
+ *     full, and with the last line they go as well: a tab nothing is entered for takes nothing by itself.
  * Tests: tests/ui/rule_lines.js, tests/ui/names_field.js
  */
 (function () {
@@ -1781,7 +1775,7 @@
 		const save = (list) => {
 			keep.lines = list;
 			keep.at = null;
-			o.save(rulesFrom(list));
+			o.save(Object.assign(rulesFrom(list), !list.length && now.length && (o.rules.types || []).length ? { types: [] } : {}));   // rule 5
 		};
 		const button = (cls, text, run) => {
 			const b = el('button', cls + ' fx-ord-act', text);
@@ -2022,6 +2016,24 @@
 			last.append(el('span', 'fundus-bd-or', ''), backTo(button('fundus-bd-addor', '+ ' + (lines.length ? tr('or …') : tr('Rule …')), (e) => openAt('+', e)), '+'));
 		}
 		wrap.appendChild(last);
+		const kinds = o.rules.types || [];
+		if (kinds.length) {   // rule 5
+			const row = el('div', 'fundus-bd-lrow fundus-bd-kinds');
+			const box = el('div', 'fundus-bd-lbox');
+			box.appendChild(el('span', 'fundus-bd-and', lines.length ? tr('only if it is:') : tr('Takes every document of this kind, whoever it is from:')));
+			kinds.forEach((k) => {
+				const name = (o.kinds || {})[k] || k;
+				const c = el('span', 'fundus-bd-chip fundus-bd-chip-types');
+				const x = el('button', 'fundus-bd-chipx', '×');
+				x.type = 'button';
+				x.setAttribute('aria-label', tr('Remove “{name}”', { name }));
+				x.addEventListener('click', () => o.save({ types: kinds.filter((y) => y !== k) }));
+				c.append(el('span', '', name), x);
+				box.appendChild(c);
+			});
+			row.append(el('span', 'fundus-bd-or', ''), box);
+			wrap.insertBefore(row, lines.length ? last : wrap.firstChild);
+		}
 		return wrap;
 	}
 	build.of = linesOf;

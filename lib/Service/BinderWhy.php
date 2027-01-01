@@ -142,7 +142,8 @@ trait BinderWhy {
 			}
 		}
 		if (in_array($u[$f]['doctype'] ?? '', $rules['types'], true)) {
-			$out[] = $put($this->l->t('recognised as “{name}”'), array_column($this->types(), 'name', 'id')[$u[$f]['doctype']] ?? $u[$f]['doctype']);
+			$only = self::linesOf($rules) === [] && $rules['years'] === [];   // no line beside it: it takes them all, and that has to be said (1.3.6.73)
+			$out[] = $put($only ? $this->l->t('takes every document of the kind “{name}”, whoever it is from') : $this->l->t('recognised as “{name}”'), array_column($this->types(), 'name', 'id')[$u[$f]['doctype']] ?? $u[$f]['doctype']);
 		}
 		if ($rules['types'] !== [] && !in_array($u[$f]['doctype'] ?? '', $rules['types'], true) && $this->ofKinds($u, $rules['types'], $u) !== []) {
 			$out[] = $this->l->t('invoice to an owners’ community');

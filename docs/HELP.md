@@ -167,7 +167,7 @@ The template **Private person** has seven binders, as on a shelf: 1 Finance & ba
 
 Create a binder of your own with **New filing binder**. Under **Rules** there are two rows:
 
-- **Comes in:** the lines by which documents come here, see [below](#fh-rule-lines).
+- **Comes in:** the lines by which documents come here, see [below](#fh-rule-lines). If it says “Takes every document of this kind, whoever it is from”, every invoice, for example, lies in this tab. The × behind it takes that away.
 - **Sorted by:** the levels inside the binder, for example recipient, doctor and year. Make levels of your own there with **A level of your own …**, see [below](#fh-levels). Tap a level to see its names or words, add some or take them away. Fundus reads the **recipient** from the address by itself. People stand in the filing as “Example, Max”, as **senders**, too: so all given names of a family are together. “Max Example” and “Example, Max” are the same person. Names that stand in the text only do not count as recipients. What you enter at the level **Recipient** is also found in the file name or title and as the patient: a finding about Erika goes to Erika, even if it is addressed to a practice. Tabs with account numbers name the holder when the statements are addressed to somebody else.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-binder-rules-dark.webp"><img src="../img/help/en-binder-rules-light.webp" alt="The rules of a filing binder" width="70%"></picture>

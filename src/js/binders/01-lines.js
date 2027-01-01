@@ -14,6 +14,7 @@
  *     o.count(i)  how many documents the line at place i of FundusRuleLines.of(rules) brings: a number, null still being counted, false that failed, '' not counted here
  *     o.levels    the levels that take a name [{ id, name }] – recipient, sender, doctor, one's own …
  *     o.known(level id, typed)  the names there are (js/ask 06-names.js); none: the template, it knows nobody's papers
+ *     o.kinds     id → name of the kinds of document (rule 5)
  *     o.own       "{own}" may be entered as a sender (the template)
  *
  * RULES
@@ -23,6 +24,9 @@
  *  2. "-" before a word: must not be there. "@" or a web address: a sender, too.
  *  3. A word or folder left typed is taken like Enter (nothing typed is lost); the × or Esc: nothing. There is never an empty line.
  *  4. Several words divided by ";": each a line of its own at "+ or …", all in the line at "+ and …".
+ *  5. Nothing works unseen (1.3.6.73, Jo: all Apple receipts lay in a tab "Accounting" too, and nobody could tell why). A tab made by a proposal asks for a sender AND
+ *     for invoices. The sender taken away, it took every invoice there was, and "invoices" stood folded away behind "More". Now the kinds stand right here, said in
+ *     full, and with the last line they go as well: a tab nothing is entered for takes nothing by itself.
  * Tests: tests/ui/rule_lines.js, tests/ui/names_field.js
  */
 (function () {
@@ -99,7 +103,7 @@
 		const save = (list) => {
 			keep.lines = list;
 			keep.at = null;
-			o.save(rulesFrom(list));
+			o.save(Object.assign(rulesFrom(list), !list.length && now.length && (o.rules.types || []).length ? { types: [] } : {}));   // rule 5
 		};
 		const button = (cls, text, run) => {
 			const b = el('button', cls + ' fx-ord-act', text);
@@ -340,6 +344,24 @@
 			last.append(el('span', 'fundus-bd-or', ''), backTo(button('fundus-bd-addor', '+ ' + (lines.length ? tr('or …') : tr('Rule …')), (e) => openAt('+', e)), '+'));
 		}
 		wrap.appendChild(last);
+		const kinds = o.rules.types || [];
+		if (kinds.length) {   // rule 5
+			const row = el('div', 'fundus-bd-lrow fundus-bd-kinds');
+			const box = el('div', 'fundus-bd-lbox');
+			box.appendChild(el('span', 'fundus-bd-and', lines.length ? tr('only if it is:') : tr('Takes every document of this kind, whoever it is from:')));
+			kinds.forEach((k) => {
+				const name = (o.kinds || {})[k] || k;
+				const c = el('span', 'fundus-bd-chip fundus-bd-chip-types');
+				const x = el('button', 'fundus-bd-chipx', '×');
+				x.type = 'button';
+				x.setAttribute('aria-label', tr('Remove “{name}”', { name }));
+				x.addEventListener('click', () => o.save({ types: kinds.filter((y) => y !== k) }));
+				c.append(el('span', '', name), x);
+				box.appendChild(c);
+			});
+			row.append(el('span', 'fundus-bd-or', ''), box);
+			wrap.insertBefore(row, lines.length ? last : wrap.firstChild);
+		}
 		return wrap;
 	}
 	build.of = linesOf;

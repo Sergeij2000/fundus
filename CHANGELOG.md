@@ -3,6 +3,16 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.73 — 2027-01-01
+**Fixed**
+- A tab made by a proposal asks for a sender and for invoices. With the sender taken away it took every invoice there was, unseen. Now the kind of document goes with the last line.
+
+**Changed**
+- At "Comes in" the kind of document stands in sight, no longer behind "More": "only if it is: Invoice", or "Takes every document of this kind, whoever it is from". The properties of a document say the same.
+
+**New**
+- `occ fundus:names --marks` measures how many senders could be told by web address, tax number, IBAN or phone number. It only reads and gives only numbers.
+
 ## 1.3.6.72 — 2027-01-01
 **Changed**
 - The worked-out filing is kept on the disk as well. After an update or a restart of the server it is there at once; until now Nextcloud emptied its memory with every update and everything was counted anew.
