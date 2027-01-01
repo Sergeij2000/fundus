@@ -181,7 +181,7 @@ Bei **Hinein kommt** genügt **eine** Zeile, damit ein Dokument hierher kommt. I
 Ein Beispiel für das Register „Gartenstraße“: *Empfänger Muster, Erika* und *Wort Gartenstraße*, oder *Empfänger Nordlicht GmbH*. So liegen dort Erikas Briefe, in denen die Straße vorkommt, und dazu alle Briefe an die Firma.
 
 - **Empfänger** ist, wen Fundus auf dem Dokument als Empfänger gelesen hat. Eine Zeile mit Empfänger oder mit einem Namen einer eigenen Stufe gilt unabhängig davon, was die Ordner darüber verlangen.
-- **Ein Wort neben einem solchen Namen** darf irgendwo im Text stehen, „Gartenstr.“ zählt wie „Gartenstraße“. Sonst muss das Wort im Namen, im Titel oder am Anfang stehen. Steht es nur im Text, braucht es ein zweites Zeichen, etwa ein weiteres Wort von hier.
+- **Ein Wort neben einem solchen Namen** darf irgendwo im Text stehen, „Gartenstr.“ zählt wie „Gartenstraße“. Sonst muss das Wort im Namen, im Titel oder am Anfang stehen. Steht es nur im Text, braucht es ein zweites Zeichen, etwa ein weiteres Wort von hier. Ein Ausdruck aus mehreren Wörtern, den du selbst eingibst, genügt allein; Zeilenumbrüche und Leerzeichen aus einem PDF stören nicht.
 - **Ein Minus** vor einem Wort heißt „ohne“, zum Beispiel „-Mahnung“ in **+ und …**.
 
 > **Tipp:** Warte mit diesem Schritt, bis Fundus alle Dateien eingelesen hat. Sonst fehlen Ordner, deren Dokumente noch nicht bekannt sind. Mit **Vorschläge** lassen sie sich jederzeit ergänzen.
@@ -532,7 +532,7 @@ Das Jahr nimmt Fundus aus dem ersten, was es findet: dem Datum im Dateinamen, de
 
 ### Woran Fundus Dokumente erkennt {#fh-words}
 
-Empfänger, Absender und Konto liest Fundus zuerst nach ihrer Lage auf dem Blatt. Daneben hilft eine Liste von Wörtern: Hinter „Kontoinhaber:“ steht zum Beispiel der Name des Empfängers. In den Eigenschaften steht dann „steht hinter „Kontoinhaber““.
+Empfänger, Absender und Konto liest Fundus zuerst nach ihrer Lage auf dem Blatt. Daneben hilft eine Liste von Wörtern: Hinter „Kontoinhaber:“ steht zum Beispiel der Name des Empfängers. In den Eigenschaften steht dann „steht hinter „Kontoinhaber““. Steht „Empfänger“ oder „Rechnung an“ allein über einer Anschrift, ist sie die des Empfängers. Auf einer Rechnung mit Bankverbindung ist der Kontoinhaber nicht der Empfänger, und die Bank ist nicht der Absender. Was eine Bank schickt, ist nie eine Rechnung.
 
 Ebenso erkennt Fundus die Art eines Dokuments, Namen von Personen, Betreff, Datum und Nummern an Wörtern. Der Administrator sieht und ändert sie alle in den Verwaltungseinstellungen von Fundus unter **Dokumenten-Erkennung**:
 

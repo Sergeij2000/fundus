@@ -3,6 +3,16 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.56 — 2027-01-01
+**Fixed**
+- Papers from a bank are never an invoice any more, though its fees have a number and VAT on them. So they no longer end up under “Purchase receipts”.
+- An invoice with the writer’s own bank details no longer counts as a statement of that bank. The sender is who stands in the letterhead, the recipient who stands below “Recipient” or “Bill to”. A country behind the town does no harm.
+- An expression of several words entered as a rule is enough by itself. Before, a document with it at the beginning of its text stayed out without a word when nothing else pointed the same way.
+- Expressions copied out of a PDF: line ends and special blanks become one blank, and on the document the expression may go on in the next line.
+
+**New**
+- Kind of document “Securities”: bills of securities, dividends, payments to the custody account. Its words stand in the settings under document recognition.
+
 ## 1.3.6.55 — 2027-01-01
 **New**
 - Filing, aliases at sender, doctor, bank, account and kind of document: every name or number Fundus knows at a level has its own “+ Alias …” now. One tap, choose the other spelling, and both lie in one tab. Before, the button only showed after a name had been entered, so at levels Fundus reads by itself nobody saw it.

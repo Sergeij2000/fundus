@@ -181,7 +181,7 @@ At **Comes in**, **one** line is enough to bring a document here. Within a line 
 An example for the tab “Garden Road”: *Recipient Example, Erika* and *Word Garden Road*, or *Recipient Northern Light Ltd*. So Erika's letters that name the street are there, and all letters to the company as well.
 
 - **Recipient** is whom Fundus read as the recipient on the document. A line with a recipient or a name of your own level holds whatever the binders above ask for.
-- **A word beside such a name** may stand anywhere in the text. Otherwise the word has to stand in the name, the title or at the beginning. If it stands in the text only, it needs a second sign, such as another word from here.
+- **A word beside such a name** may stand anywhere in the text. Otherwise the word has to stand in the name, the title or at the beginning. If it stands in the text only, it needs a second sign, such as another word from here. An expression of several words that you type yourself is enough; line ends and blanks from a PDF do no harm.
 - **A minus** before a word means “without”, for example “-reminder” at **+ and …**.
 
 > **Tip:** Wait with this step until Fundus has read all files. Otherwise binders are missing whose documents it doesn’t know yet. You can add them at any time with **Proposals**.
@@ -532,7 +532,7 @@ Fundus takes the year from the first of these it finds: the date in the file nam
 
 ### What Fundus recognises documents by {#fh-words}
 
-Fundus reads recipient, sender and account by their place on the sheet first. A list of words helps beside that: behind “Account holder:”, for example, stands the name of the recipient. The properties then say “stands behind “Account holder””.
+Fundus reads recipient, sender and account by their place on the sheet first. A list of words helps beside that: behind “Account holder:”, for example, stands the name of the recipient. The properties then say “stands behind “Account holder””. Where “Recipient” or “Bill to” stands alone above an address, it is the recipient’s. On an invoice with bank details the account holder is not the recipient, and the bank is not the sender. What a bank sends is never an invoice.
 
 Fundus also recognises the kind of a document, names of persons, subject, date and numbers by words. The administrator sees and changes all of them in the administration settings of Fundus under **Document recognition**:
 

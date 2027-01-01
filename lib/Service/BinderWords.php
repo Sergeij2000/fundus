@@ -40,7 +40,7 @@ final class BinderWords {
 		// the seven binders (1.3.6.11); tabs taken over from the old set have their words there
 		'private' => [
 			'money.accounts' => ['Account statement', 'Bank statement', 'Opening balance', 'Closing balance', 'Credit card statement', 'Current account', 'Checking account', 'Savings account', 'Fixed deposit', 'Certificate of deposit'],
-			'money.securities' => ['Securities account', 'Brokerage account', 'Contract note', 'Trade confirmation', 'Dividend', 'Portfolio statement', 'Share certificate', 'Shares', 'ETF', 'Mutual fund', 'Investment fund'],
+			'money.securities' => ['Securities account', 'Brokerage account', 'Contract note', 'Trade confirmation', 'Dividend', 'Portfolio statement', 'Portfolio', 'Share certificate', 'Shares', 'ETF', 'Mutual fund', 'Investment fund'],
 			'money.building' => ['Building society', 'Building savings', 'Home savings', 'Savings and loan contract'],
 			'cover' => ['Insurance policy', 'Policy number', 'Policy schedule', 'Policyholder', 'Policy holder', 'Certificate of insurance', 'Insurance premium', 'Premium notice',
 				'Claim number', 'Insurance cover', 'Insurance coverage', 'Sum insured', 'Health insurance', 'State pension', 'Pension forecast', 'Pension statement', 'Social Security statement', 'Retirement benefits',
@@ -288,6 +288,29 @@ final class BinderWords {
 			$out[$k]['en'] = array_values(array_unique(array_merge($l['en'], ...array_map(fn ($t) => $out[$t]['en'], $mine))));
 		}
 		return self::$both[$base] = $out;
+	}
+
+	/** @var ?array<string,true> */
+	private static ?array $phrases = null;
+
+	/** Two words or more that stand in no built-in template: typed by the reader, or the administrator. Found side by side they are no accident. */
+	public static function isOwnPhrase(string $w): bool {
+		$key = fn (string $x): string => trim(preg_replace('/[^\p{L}\p{N}]+/u', ' ', mb_strtolower($x, 'UTF-8')) ?? '');
+		if (!str_contains($key($w), ' ')) {
+			return false;
+		}
+		if (self::$phrases === null) {
+			self::$phrases = [];
+			foreach (array_keys(TemplateList::BUILTIN) as $b) {
+				foreach (self::lists($b) as $l) {
+					self::$phrases += array_fill_keys(array_map($key, array_merge($l['de'], $l['en'])), true);
+				}
+			}
+			foreach (self::EN['private_before'] ?? [] as $l) {
+				self::$phrases += array_fill_keys(array_map($key, $l), true);
+			}
+		}
+		return !isset(self::$phrases[$key($w)]);
 	}
 
 	/** Keys with English words, for the test. */

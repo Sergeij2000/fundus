@@ -162,7 +162,7 @@
 	 * framed look of "OCR". A mail shows its sender anyway, so only the type there. Same in the app and on the page.
 	 */
 	window.FundusDocType = (function () {
-		const LABELS = { reminder: 'Payment reminder', invoice: 'Invoice', offer: 'Offer', payslip: 'Payslip', statement: 'Bank statement',
+		const LABELS = { reminder: 'Payment reminder', invoice: 'Invoice', offer: 'Offer', payslip: 'Payslip', statement: 'Bank statement', securities: 'Securities',
 			boarding: 'Boarding pass', flight: 'Flight documents', travel: 'Travel documents', lab: 'Lab report', medical: "Doctor's letter",
 			insurance: 'Insurance', contract: 'Contract', notice: 'Official notice', delivery: 'Delivery note', manual: 'Manual', letter: 'Letter',
 			budget: 'Budget plan', settlement: 'Statement of charges', minutes: 'Minutes', invitation: 'Invitation' };

@@ -14,7 +14,7 @@ namespace OCA\Fundus\Service;
  */
 class DocTypes {
 	/** Raise to classify every entry anew (IndexStore::fillClasses). */
-	public const RULE = '15';   // 15: by the place on the sheet (1.3.6.38); 14: persons by Names, no street as a sender (1.3.6.32); 13: what a statement is, told in one place (Slots::isStatement(), 1.3.6.29); 12: a statement's sender is its bank (1.3.6.28); 11: both languages from one table (DocWords, 1.3.5.26); 10: a sender from a web address as the text writes it ("n-tv", 1.3.5.3); 9: no areas (1.2.7.4) – everything recognised anew, the column emptied; 2: areas, the property-management types, the admin's list (1.2.6.38); 3: the subject (1.2.6.45); 4: mail attachments, addresses, mended subjects and senders (1.2.6.46); 5: no thin subjects, numbers, no type word in a sender (1.2.6.47); 6: no sentences as subject (1.2.6.49); 7: a mail's number in its heading (1.2.6.51); 8: the matter's number by type (1.2.6.52)
+	public const RULE = '16';   // 16: a bank's paper is no invoice, securities are a kind (1.3.6.56); 15: by the place on the sheet (1.3.6.38); 14: persons by Names, no street as a sender (1.3.6.32); 13: what a statement is, told in one place (Slots::isStatement(), 1.3.6.29); 12: a statement's sender is its bank (1.3.6.28); 11: both languages from one table (DocWords, 1.3.5.26); 10: a sender from a web address as the text writes it ("n-tv", 1.3.5.3); 9: no areas (1.2.7.4) – everything recognised anew, the column emptied; 2: areas, the property-management types, the admin's list (1.2.6.38); 3: the subject (1.2.6.45); 4: mail attachments, addresses, mended subjects and senders (1.2.6.46); 5: no thin subjects, numbers, no type word in a sender (1.2.6.47); 6: no sentences as subject (1.2.6.49); 7: a mail's number in its heading (1.2.6.51); 8: the matter's number by type (1.2.6.52)
 
 	// the words themselves, German and English: DocWords, nowhere else (1.3.5.26)
 
@@ -86,8 +86,8 @@ class DocTypes {
 		if ($isMail && $mark !== false) {
 			$head = mb_substr($text, 0, min($mark, 1200), 'UTF-8') . "\n" . mb_substr($text, $mark, 3000, 'UTF-8');
 		}
-		$type = self::typeFrom($top, $head, $text, $isMail, $rules);
 		$sender = mb_substr($isMail ? self::mailSender((string)($d['note'] ?? ''), $text) : self::docSender($head, $text, $d['roles'] ?? null), 0, 80, 'UTF-8');
+		$type = self::typeFrom($top, $head, $text, $isMail, $rules, Slots::ofBank($sender));
 		// a statement is from the bank whose account it is about, not from a firm named in one of its bookings (1.3.6.28, Jo)
 		// (a credit card's bill is no statement of the account it is taken from: that bank did not send it, 1.3.6.29)
 		// (read by its place, PaperRoles has said the bank already)
@@ -314,7 +314,7 @@ class DocTypes {
 		return (bool)preg_match('/^(?:[^\s@]+@|@)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}$/i', trim($x));
 	}
 
-	private static function typeFrom(string $top, string $head, string $text, bool $isMail, array $rules): string {
+	private static function typeFrom(string $top, string $head, string $text, bool $isMail, array $rules, bool $bank = false): string {
 		$headL = mb_strtolower($head, 'UTF-8');
 		$score = [];
 		$on = [];
@@ -361,7 +361,7 @@ class DocTypes {
 				unset($score[$id]);
 			}
 		}
-		$score += array_fill_keys(['invoice', 'boarding', 'lab', 'manual', 'offer', 'contract', 'insurance', 'notice'], 0);
+		$score += array_fill_keys(['invoice', 'securities', 'boarding', 'lab', 'manual', 'offer', 'contract', 'insurance', 'notice'], 0);
 		// an invoice shows its money: a total, tax, an amount
 		if ($score['invoice'] > 0 && preg_match('/\b(' . DocWords::of('money') . ')\b/u', $headL)
 			&& preg_match('/\d[\d.]*,\d{2}\b|\d[\d,]*\.\d{2}\b/u', $headL)) {
@@ -379,6 +379,12 @@ class DocTypes {
 		// an electronic invoice inside the PDF (ZUGFeRD, Factur-X, XRechnung): sure
 		if (preg_match('/\b(zugferd|factur-x|xrechnung)\b/iu', mb_substr($text, 0, 20000, 'UTF-8'))) {
 			$score['invoice'] += 6;
+		}
+		// what a bank writes is no invoice, though its fees have a number and VAT on them (1.3.6.56, Jo: "there are no purchase receipts from a bank");
+		// one word of securities is enough there, elsewhere two
+		if ($bank) {
+			$score['invoice'] = 0;
+			$score['securities'] = ($score['securities'] ?? 0) > 0 ? $score['securities'] + 2 : 0;
 		}
 		// a boarding pass names a gate or a seat
 		if ($score['boarding'] > 0 && preg_match('/\b(' . DocWords::of('seat') . ')\b/u', $headL)) {

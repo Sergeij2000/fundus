@@ -21,14 +21,17 @@ namespace OCA\Fundus\Service;
  *  6. In doubt open. Sizes of letters say nothing on a scan and are not used.
  *  7. A paper without places (Word, text, a PDF read from the picture of its page) has a recipient only when it cannot be mistaken: an address right at
  *     the beginning behind "Mr/Mrs/Company" or the sender's small line, or a printed holder (ofText()). A mail has them in its header.
+ *  9. An invoice prints an account holder, too – in its payment details, and that is who gets the money. A page with an invoice number is therefore no
+ *     bank's paper, and the holder on it neither recipient nor account (1.3.6.56: invoices a person had written counted as statements of his bank).
+ * 10. "Recipient", "Bill to" … alone above an address says it in so many words: that block goes before any other, wherever it stands on the sheet.
  *  8. A letter from one person to another has two addresses on top: that of the one who signed it is the sender's (Names::sender()).
  * Kept for every entry in fundus_paper (PaperLines); the filing (Slots), the sender (DocTypes) and the rules' recipients (BinderLines) all go by it since
  * 1.3.6.38. RULE is raised when something is read otherwise: then all are worked out anew from the kept lines, no PDF is read again.
  * Test: tests/server/paper_roles.php
  */
 final class PaperRoles {
-	public const RULE = 1;
-	private const TOWN = '/^(?:[A-Z]{1,2} ?- ?)?\d{4,5} \p{Lu}[\p{L}.\-\/() ]{2,40}\d{0,2}$|^\p{Lu}[\p{L} .\-]+,? (?:[A-Z]{2} \d{5}(?:-\d{4})?|[A-Z]{1,2}\d[A-Z\d]? \d[A-Z]{2})$|^[A-Z]{1,2}\d[A-Z\d]? \d[A-Z]{2}$/u';
+	public const RULE = 2;   // 2: an invoice's payment details, "Recipient" printed above an address, a person's letterhead (1.3.6.56)
+	private const TOWN = '/^(?:[A-Z]{1,2} ?- ?)?\d{4,5} \p{Lu}[\p{L}.\-\/() ]{2,40}\d{0,2}(?:, ?\p{Lu}[\p{L} ]{1,20})?$|^\p{Lu}[\p{L} .\-]+,? (?:[A-Z]{2} \d{5}(?:-\d{4})?|[A-Z]{1,2}\d[A-Z\d]? \d[A-Z]{2})$|^[A-Z]{1,2}\d[A-Z\d]? \d[A-Z]{2}$/u';
 	private const IN_LINE = '/\p{L}.{2,}\d{4,6} \p{Lu}\p{L}{2}/u';   // "Sample Bank AG · PO Box 1 · 12345 Town": an address in one line
 
 	/**
@@ -45,14 +48,15 @@ final class PaperRoles {
 		$field = self::field($one, $self);
 		$above = array_map(fn ($p) => self::above($p), $pages);
 		$card = self::card($above[0] ?? []);
-		$holder = self::holder($above[0] ?? [], DocWords::OF_ACCOUNT);
-		$money = $card !== '' || $holder !== '' || Slots::isStatement($text);   // a holder is printed on nothing else
+		$bill = self::value($above[0] ?? [], DocWords::of('no_invoice'), '/^(\S*\d\S*)/u') !== '';   // rule 9
+		$holder = $bill ? '' : self::holder($above[0] ?? [], DocWords::OF_ACCOUNT);
+		$money = $card !== '' || $holder !== '' || Slots::isStatement($text);
 		$to = $field['name'] ?? '';
 		$toFrom = $to !== '' ? 'address' : '';
 		if ($to === '' && $holder !== '') {
 			[$to, $toFrom] = [$holder, 'holder'];
 		}
-		if ($to === '' && ($depot = self::holder($above[0] ?? [])) !== '') {
+		if ($to === '' && !$bill && ($depot = self::holder($above[0] ?? [])) !== '') {
 			[$to, $toFrom] = [$depot, 'holder'];
 		}
 		$near = $toFrom === 'address' && Slots::isDoctor($to . ' ' . implode(' ', $field['more'])) ? self::near($one) : '';
@@ -123,10 +127,19 @@ final class PaperRoles {
 	 * Rule 1. The block that ends with a town at the left, where the window of an envelope is; at the right only behind a form of address, for there
 	 * stands the sender's own block mostly.
 	 * @param string $not whose own address it is not (rule 8) @param bool $sure only one that says itself whom it addresses (rule 7)
-	 * @return ?array{name:string,more:list<string>,line:string,top:float,x:float,said:bool,person:bool} line: the sender's small line above it
+	 * @return ?array{name:string,more:list<string>,line:string,top:float,x:float,said:bool,person:bool,label:bool} label: rule 10; line: the sender's small line above it
 	 */
 	private static function field(array $lines, string $not = '', bool $sure = false): ?array {
 		$not = $not === '' ? [] : Names::forms($not);
+		$say = '/^(?:' . DocWords::of('tolabel') . ') ?:?$/iu';   // rule 10
+		foreach ($sure ? [] : self::above($lines) as $i => $l) {
+			if ($l[1] < 150 && preg_match(self::TOWN, $l[3]) && array_filter($lines, fn ($o) => $o[1] < $l[1] && $l[1] - $o[1] < 32 && abs($o[0] - $l[0]) <= 5 && preg_match($say, $o[3])) !== []) {
+				$block = self::block($lines, $i);
+				if ($block !== null && $block['label']) {
+					return $block;
+				}
+			}
+		}
 		foreach ([[10, 48, false], [48, 150, true]] as [$left, $right, $said]) {
 			foreach ($lines as $i => $l) {
 				if ($l[0] < $left || $l[0] > $right || $l[1] < 35 || $l[1] > 102 || !preg_match(self::TOWN, $l[3])) {
@@ -151,7 +164,7 @@ final class PaperRoles {
 		$form = '(?:an |to )?(?:' . DocWords::of('mr') . '|' . DocWords::of('firm') . ')';
 		$block = [];
 		$small = '';
-		$said = $person = false;
+		$said = $person = $label = false;
 		$top = $lines[$i][1];
 		$mr = '/^(?:an |to )?(?:' . DocWords::of('mr') . ')(?!\p{L})/iu';
 		for ($k = $i - 1; $k >= 0; $k--) {
@@ -176,6 +189,11 @@ final class PaperRoles {
 				break;   // a second street above a name: the letterhead's own address, printed right above
 			}
 			$top = $y;
+			if (preg_match('/^(?:' . DocWords::of('tolabel') . ') ?:?$/iu', $t)) {
+				$said = $label = true;
+				$small = self::smallLine($lines, $k);
+				break;
+			}
 			if (preg_match('/^' . $form . '(?: (?:und|and) ' . $form . ')?[.:]?$/iu', $t)) {
 				$person = preg_match($mr, $t) === 1;
 				$said = true;   // above it only what the post needs – and the small line
@@ -198,7 +216,7 @@ final class PaperRoles {
 		if (!preg_match('/\p{L}{3}/u', $name) || preg_match('/[@]|:$/u', $name)) {
 			return null;
 		}
-		return ['name' => $name, 'more' => array_slice($block, 1), 'line' => self::nameOf($small), 'top' => $top, 'x' => $lines[$i][0], 'said' => $said || $n > 0,
+		return ['name' => $name, 'more' => array_slice($block, 1), 'line' => self::nameOf($small), 'top' => $top, 'x' => $lines[$i][0], 'said' => $said || $n > 0, 'label' => $label,
 			'person' => $person || preg_match($mr, $block[0]) === 1];
 	}
 
@@ -280,6 +298,9 @@ final class PaperRoles {
 			return [$line, 'line'];
 		}
 		foreach (['head' => $head, 'foot' => $foot] as $from => $part) {
+			if ($from === 'foot' && ($own = self::ownHead($lines, $field)) !== '') {
+				return [$own, 'head'];
+			}
 			foreach ($part as $l) {   // a company with its legal form
 				if (preg_match('/^(\p{Lu}[^:@]{1,60}?(?<!\p{L})(?:' . DocWords::of('forms') . '))(?!\p{L})/u', $l[3], $m)) {
 					return [trim($m[1]), $from];
@@ -311,6 +332,21 @@ final class PaperRoles {
 			}
 		}
 		return ['', ''];
+	}
+
+	/** The letterhead of somebody without a company: a person's name (or one the sheet repeats) with street and town on top, while the recipient's address stands below it. */
+	private static function ownHead(array $lines, ?array $field): string {
+		foreach ($field === null ? [] : $lines as $i => $l) {
+			if ($l[1] >= 48 || $l[1] >= $field['top'] || !preg_match(self::TOWN, $l[3])) {
+				continue;
+			}
+			$b = self::block($lines, $i);
+			$twice = $b === null ? 0 : count(array_filter($lines, fn ($o) => $o[3] === $b['name']));   // once more beside the bank details or the phone number
+			if ($b !== null && !$b['said'] && ($twice > 1 || Names::person($b['name']) !== '') && Slots::core($b['name']) !== Slots::core($field['name'])) {
+				return $b['name'];
+			}
+		}
+		return '';
 	}
 
 	/** What is printed behind a label, beside it, or right below it. */

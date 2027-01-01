@@ -81,7 +81,7 @@ final class BinderTemplate {
 					'Kreditkartenabrechnung', 'Kreditkartenumsätze', 'Umsatzübersicht', 'Girokonto', 'Tagesgeldkonto', 'Tagesgeld', 'Festgeldkonto', 'Festgeld', 'Sparkonto', 'Sparbuch']]), 'person', 'bank', 'account', 'year'),
 				$old['bank.loans'],
 				$sorted($t('money.securities', 'Securities', ['words' => ['Depotauszug', 'Jahresdepotauszug', 'Wertpapierabrechnung', 'Wertpapier', 'Wertpapierdepot', 'Dividende', 'Dividendengutschrift',
-					'Depot', 'Aktien', 'ETF', 'Investmentfonds', 'Fondsanteile', 'Sparplan']]), 'person', 'bank', 'account', 'year'),
+					'Depot', 'Aktien', 'ETF', 'Investmentfonds', 'Fondsanteile', 'Sparplan', 'Vertriebsvergütung', 'Vermögensverwaltung', 'Portfolio']]), 'person', 'bank', 'account', 'year'),
 				$t('money.building', 'Building savings', ['words' => ['Bausparvertrag', 'Bausparkasse', 'Bausparen', 'Bausparsumme', 'Bausparkonto', 'Bauspardarlehen', 'Bausparguthaben']]),
 			]),
 			$t('cover', '2 Insurance & pensions', ['words' => array_merge($old['insurance']['rules']['words'], $state, $riester, $company, $disability, $life)], [

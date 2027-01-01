@@ -40,7 +40,7 @@ final class Slots {
 	public const NAMES = ['person', 'sender', 'doctor', 'bank'];
 	public const MAX_LEVELS = 6;
 	/** Raise when a value is read otherwise from the same text: what is kept of the filing is counted anew (BinderOrder::slotKey()). 1: 1.3.6.31; 2: Names, 1.3.6.32; 3: PaperRoles, 1.3.6.38; 4: names only by their place, 1.3.6.39; 5: the star, 1.3.6.40; 6: aliases of words and numbers, 1.3.6.43; 7: the star takes couples, 1.3.6.45; 8: what was read by itself goes through the entries, 1.3.6.55 */
-	public const RULE = 8;
+	public const RULE = 9;
 
 	private const PLATE = '(?:[A-ZÄÖÜ]{1,3}-[A-Z]{1,2}[ ]?\d{1,4}[HE]?|D-[A-Z]{4}|D-\d{4}|(?:OE|HB|PH|OK|SP|OY|SE|LN|OO|LX)-[A-Z]{3}|[GFI]-[A-Z]{4})';
 	private const IBAN = '[A-Z]{2}\d{2}(?:[ ]?[A-Z\d]{4}){3,7}(?:[ ]?[A-Z\d]{1,3})?';
@@ -52,6 +52,11 @@ final class Slots {
 	/** Is it the name of a bank? The words: DocWords, 'banks'. */
 	public static function isBank(string $s): bool {
 		return preg_match(self::firmOf('bank'), $s) === 1;
+	}
+
+	/** Did a bank send it? One in the directory, or "Bank" as a word of its own: a garden bench ("Gartenbank") sends invoices. */
+	public static function ofBank(string $sender): bool {
+		return $sender !== '' && (Banks::named(self::plainText(Alike::norm($sender))) !== '' || preg_match('/(?<!\p{L})(?:' . DocWords::of('banks') . ')(?!\p{L})/iu', $sender) === 1);
 	}
 
 	/** The pattern for a level that wants one kind of company: doctor, bank; '' any other. */

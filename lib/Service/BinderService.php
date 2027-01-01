@@ -36,7 +36,7 @@ class BinderService {
 	use BinderAlike;      // filing by example: one paper put somewhere, its fellows follow (1.3.6.7)
 
 	/** Types that belong to one binder only – not invoices, offers or letters, which come in all of them (1.2.7.109). */
-	public const SPEAKING_TYPES = ['medical', 'lab'];
+	public const SPEAKING_TYPES = ['medical', 'lab', 'securities'];
 	public const MAX_DEPTH = 5;
 	private const KINDS = ['words', 'senders', 'folders', 'types', 'years'];
 
@@ -89,7 +89,7 @@ class BinderService {
 				$name = (string)($rows[$f]['name'] ?? '');
 				$name = preg_replace('/\.[A-Za-z0-9]{1,5}$/', '', $name) ?? $name;
 				// the top: file name, title and the subject line Fundus recognised ("Betreff: …")
-				$top = mb_strtolower(strtr($name, ['_' => ' ', '-' => ' ', '.' => ' ']) . "\n" . (string)($rows[$f]['title'] ?? '') . "\n" . (string)($cls[$f][3] ?? ''), 'UTF-8');
+				$top = mb_strtolower(strtr($name, ['_' => ' ', '-' => ' ', '.' => ' ']) . "\n\n" . (string)($rows[$f]['title'] ?? '') . "\n\n" . (string)($cls[$f][3] ?? ''), 'UTF-8');
 				$this->headOf[$f] = [$top, (string)($heads[$f] ?? '')];
 			}
 		}
@@ -103,7 +103,8 @@ class BinderService {
 		if (preg_match('/[^aeiouyäöü]y$/u', $last)) {
 			$parts[] = '(?:' . mb_substr((string)array_pop($parts), 0, -1, 'UTF-8') . '(?:y|ies))';
 		}
-		$re = '/(?<![\p{L}\p{N}])' . implode('[^\p{L}\p{N}\n]{0,3}', $parts)
+		$re = '/(?<![\p{L}\p{N}])' . implode('[^\p{L}\p{N}\n]{0,3}(?:\R[^\p{L}\p{N}\n]{0,3})?', $parts)   // one new line at most: a phrase may go on in the next (1.3.6.56)
+			
 			. (preg_match('/^\p{L}+$/u', $last) ? '(?:e|en|n|s|es|er|ern)?' : '') . '(?![\p{L}\p{N}])/u';
 		$out = [];
 		foreach (array_keys($cands) as $f) {
@@ -1140,6 +1141,11 @@ class BinderService {
 		return ['dirs' => $dirs, 'who' => $who];
 	}
 
+	/** A paper of a kind that says where it belongs, and the word is one of that kind's: a dividend's credit in a binder that goes by "Dividend". @param list<string> $words in lower case */
+	private static function ofItsKind(string $type, array $words): bool {
+		return in_array($type, self::SPEAKING_TYPES, true) && array_intersect($words, array_map(fn ($w) => mb_strtolower($w, 'UTF-8'), DocWords::words('kind_' . $type))) !== [];
+	}
+
 	/** @var array{0:string,1:array}|null the index of the last large $u (what each rule catches, the template's trial) */
 	private ?array $idxMemo = null;
 
@@ -1225,7 +1231,8 @@ class BinderService {
 			$weak = [];
 			foreach ($rules['words'] as $w) {
 				// a number (a number plate, a policy or customer number) is a sure sign wherever it stands in the head
-				$isNumber = (bool)preg_match('/\d/', $w);
+				// … and so is an expression the reader typed himself; those of the templates ("Policy number") stand on many papers (1.3.6.56)
+				$isNumber = preg_match('/\d/', $w) === 1 || BinderWords::isOwnPhrase($w);
 				foreach ($this->headHits($w, $this->wordSet($w, $u)) as $f => $where) {
 					if ($where === 'top' || $isNumber) {
 						$strong[$f] = true;
@@ -1236,7 +1243,8 @@ class BinderService {
 			}
 			$set += $strong;
 			foreach ($weak as $f => $ws) {
-				if (count($ws) >= 2 || $rules['types'] !== [] || in_array($u[$f]['doctype'] ?? '', $rules['speaking'] ?? [], true)) {
+				if (count($ws) >= 2 || $rules['types'] !== [] || in_array($u[$f]['doctype'] ?? '', $rules['speaking'] ?? [], true)
+					|| self::ofItsKind((string)($u[$f]['doctype'] ?? ''), array_keys($ws))) {
 					$set[$f] = true;
 				}
 			}
