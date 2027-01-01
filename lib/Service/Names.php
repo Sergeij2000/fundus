@@ -35,6 +35,8 @@ namespace OCA\Fundus\Service;
  * Test: tests/server/names.php
  */
 final class Names {
+	/** A postcode with its town as a line of an address, the German way, the American ("Sample Town, NV 12345") and the British. */
+	public const TOWN = '/^(?:[A-Z]{1,2} ?- ?)?\d{4,5} \p{Lu}[\p{L}.\-\/() ]{2,40}\d{0,2}(?:, ?\p{Lu}[\p{L} ]{1,20})?$|^\p{Lu}[\p{L} .\-]+,? (?:[A-Z]{2} \d{5}(?:-\d{4})?|[A-Z]{1,2}\d[A-Z\d]? \d[A-Z]{2})$|^[A-Z]{1,2}\d[A-Z\d]? \d[A-Z]{2}$/u';
 	private const WORD = '\p{Lu}[\p{L}\'’\-]*\p{L}';
 
 	/** One title with all that goes with it, and the blank behind (rule 8). */
@@ -367,9 +369,23 @@ final class Names {
 		return array_intersect($a, $b) !== [] ? 2 : (array_intersect(self::loose($a), self::loose($b)) !== [] ? 1 : 0);
 	}
 
+	/** A town with its postcode or state, and nothing else: "12345 Sample Town", "Sample Town, NV 12345", "Sample Town, NV". */
+	public static function isTown(string $s): bool {
+		$s = trim($s);
+		return preg_match(self::TOWN, $s) === 1
+			|| preg_match('/^\p{Lu}[\p{L} .\'\-]+(?:, (?:' . DocWords::of('states') . ')(?: [A-Z\d][A-Z\d \-]*)?|,? (?:' . DocWords::of('states') . ') (?:\d{5}.*|[A-Z]\d[A-Z] ?\d[A-Z]\d))(?:,? (?:USA|Canada))?$/u', $s) === 1;   // "Sample Town, NV" is no "Sample Town N.V."
+	}
+
 	/** A street with its number or a postcode with its town: never anybody's name. */
 	public static function isPlace(string $s): bool {
-		return !self::isCommunity($s) && preg_match('/^\s*(?:D-? ?)?\d{4,5} \p{Lu}|(?:' . DocWords::of('streets') . ')\.? \d/iu', $s) === 1;
+		if (self::isCommunity($s)) {
+			return false;
+		}
+		$s = trim($s);
+		$street = '(?i:' . DocWords::of('streets') . ')';
+		return self::isTown($s)
+			|| preg_match('/^\d{1,5} [\p{Lu}\d][^@:]*' . $street . '\.?(?:,.*)?$/u', $s) === 1   // "1200 Sample Boulevard, Ste 17"
+			|| preg_match('/^(?:D-? ?)?\d{4,5} \p{Lu}|' . $street . '\.? \d/u', $s) === 1;
 	}
 
 	/** Rule 10: an owners' community with its street, "WEG Sample Street 18", or "Sample Street Homeowners Association". */

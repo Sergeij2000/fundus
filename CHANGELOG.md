@@ -3,6 +3,13 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.74 — 2027-01-01
+**Changed**
+- The sender is told by what a letterhead is made of, before single words or legal forms are looked at: whose web address stands in it ("Sample" of www.sample.com), else the name above its street and town.
+
+**Fixed**
+- "Sample Town, NV 12345" was taken for a company with the Dutch legal form N.V. Towns with their state are places; the states are a word list in the document recognition.
+
 ## 1.3.6.73 — 2027-01-01
 **Fixed**
 - A tab made by a proposal asks for a sender and for invoices. With the sender taken away it took every invoice there was, unseen. Now the kind of document goes with the last line.

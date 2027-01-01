@@ -262,7 +262,7 @@ final class Firms {
 
 	/** The line of a letterhead that begins with a company, up to its legal form; '' none. */
 	public static function atStart(string $line): string {
-		if (!preg_match('/^["“”„«»‹›\'’‘‚]?((?:\p{Lu}|\d+[&+]\d)[^:@]{1,80}?(?:[ ,\-"“”„«»‹›\'’‘‚]+|(?<!\p{L}))' . self::form($line) . ')/u', $line, $m)) {
+		if (Names::isTown($line) || !preg_match('/^["“”„«»‹›\'’‘‚]?((?:\p{Lu}|\d+[&+]\d)[^:@]{1,80}?(?:[ ,\-"“”„«»‹›\'’‘‚]+|(?<!\p{L}))' . self::form($line) . ')/u', $line, $m)) {
 			return '';
 		}
 		$n = trim($m[1]);
@@ -282,7 +282,7 @@ final class Firms {
 				$l = $before . ' ' . $l;
 			}
 			$before = $l;
-			$s = self::name(self::inLine($l));
+			$s = Names::isTown($l) ? '' : self::name(self::inLine($l));
 			if ($s !== '' && !Names::isPlace($s)) {
 				$out[$s] = ($out[$s] ?? 0) + 1;
 			}

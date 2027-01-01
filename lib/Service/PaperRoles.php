@@ -25,6 +25,7 @@ namespace OCA\Fundus\Service;
  *     is therefore no bank's paper, and the holder on it neither recipient nor account (1.3.6.56: invoices a person had written counted as statements of his bank).
  * 11. An order to pay is the bank's paper: its first IBAN is the account, the payees and the numbers of their invoices are mentioned only.
  * 12. A receipt has no address field and a head in the middle of the strip: without a field all above the first amount is the letterhead.
+ * 13. The letterhead's own web address and the name above its street and town go before single words and legal forms: byAddress().
  * 10. "Recipient", "Bill to" … alone above an address says it in so many words: that block goes before any other, wherever it stands on the sheet.
  *  8. A letter from one person to another has two addresses on top: that of the one who signed it is the sender's (Names::sender()).
  * Kept for every entry in fundus_paper (PaperLines); the filing (Slots), the sender (DocTypes) and the rules' recipients (BinderLines) all go by it since
@@ -32,8 +33,8 @@ namespace OCA\Fundus\Service;
  * Test: tests/server/paper_roles.php
  */
 final class PaperRoles {
-	public const RULE = 9;   // 9: owners' communities, what stands above "c/o", blanks from the text, a company over two lines (1.3.6.71); 8: a company's name over two lines of the address (Firms, 1.3.6.70); 7: a company in quotes or beginning with a number, more legal forms (Firms, 1.3.6.69); 6: a title on a line of its own goes with the name below it (1.3.6.66); 5: a practice whose name goes on below its title (1.3.6.63); 4: a double name with blanks around its hyphen is not parted there (1.3.6.61); 3: what the paper calls itself is asked first, a shop's receipt has its head above the first amount (1.3.6.60); 2: an invoice's payment details, "Recipient" printed above an address, a person's letterhead (1.3.6.56)
-	private const TOWN = '/^(?:[A-Z]{1,2} ?- ?)?\d{4,5} \p{Lu}[\p{L}.\-\/() ]{2,40}\d{0,2}(?:, ?\p{Lu}[\p{L} ]{1,20})?$|^\p{Lu}[\p{L} .\-]+,? (?:[A-Z]{2} \d{5}(?:-\d{4})?|[A-Z]{1,2}\d[A-Z\d]? \d[A-Z]{2})$|^[A-Z]{1,2}\d[A-Z\d]? \d[A-Z]{2}$/u';
+	public const RULE = 10;   // 10: whose web address stands in the letterhead, whose name above its street and town (1.3.6.74); 9: owners' communities, what stands above "c/o", blanks from the text, a company over two lines (1.3.6.71); 8: a company's name over two lines of the address (Firms, 1.3.6.70); 7: a company in quotes or beginning with a number, more legal forms (Firms, 1.3.6.69); 6: a title on a line of its own goes with the name below it (1.3.6.66); 5: a practice whose name goes on below its title (1.3.6.63); 4: a double name with blanks around its hyphen is not parted there (1.3.6.61); 3: what the paper calls itself is asked first, a shop's receipt has its head above the first amount (1.3.6.60); 2: an invoice's payment details, "Recipient" printed above an address, a person's letterhead (1.3.6.56)
+	private const TOWN = Names::TOWN;
 	private const IN_LINE = '/\p{L}.{2,}\d{4,6} \p{Lu}\p{L}{2}/u';   // "Sample Bank AG · PO Box 1 · 12345 Town": an address in one line
 
 	/**
@@ -331,6 +332,9 @@ final class PaperRoles {
 		if ($line !== '') {
 			return [$line, 'line'];
 		}
+		if (($n = self::byAddress($head, $lines, $field)) !== '') {
+			return [$n, 'head'];
+		}
 		foreach (['head' => $head, 'foot' => $foot] as $from => $part) {
 			if ($from === 'foot' && ($own = self::ownHead($lines, $field)) !== '') {
 				return [$own, 'head'];
@@ -375,6 +379,43 @@ final class PaperRoles {
 			}
 		}
 		return ['', ''];
+	}
+
+	/**
+	 * Rule 13 (1.3.6.74, Jo: a receipt with "Sample Fashion Show" in bold on top was from "Sample Town"). What a letterhead is made of tells whose it is, before anything is
+	 * made of single words: (a) its own web address – a line on top beginning with the very name in "www.sample.com" or "shop@sample.com"; (b) the name that stands
+	 * above its street and town. '' none of it. What is bold is not known on a scan; the place is the same everywhere.
+	 */
+	private static function byAddress(array $head, array $lines, ?array $field): string {
+		$web = [];
+		preg_match_all('/(?:www\.|@|https?:\/\/)(?:[a-z0-9-]+\.)*?([a-z0-9-]{3,})\.(?:co\.|com\.)?[a-z]{2,20}(?![a-z0-9-])/i', self::text($head) . "\n" . self::text(array_filter($lines, fn ($l) => $l[1] > 250)), $m);
+		foreach ($m[1] as $d) {
+			if (!DocWords::has('nomail', strtolower($d))) {
+				$web[strtr(strtolower($d), ['-' => '', 'ae' => 'a', 'oe' => 'o', 'ue' => 'u', 'ss' => 's'])] = true;
+			}
+		}
+		$bare = fn (string $s): string => strtr(mb_strtolower($s, 'UTF-8'), ['ä' => 'a', 'ö' => 'o', 'ü' => 'u', 'ß' => 's', 'ae' => 'a', 'oe' => 'o', 'ue' => 'u', 'ss' => 's', '-' => '', '&' => '', '.' => '']);
+		foreach ($web === [] ? [] : $head as $l) {
+			if (!preg_match('/^\p{Lu}[^:@]{2,80}$/u', $l[3]) || Names::isPlace($l[3]) || Names::person($l[3]) !== '') {
+				continue;
+			}
+			$words = explode(' ', $l[3]);
+			for ($i = 1, $s = ''; $i <= min(5, count($words)); $i++) {
+				$s .= $bare($words[$i - 1]);
+				if (isset($web[$s])) {
+					$whole = Firms::atStart($l[3]);
+					return $whole !== '' ? $whole : trim(implode(' ', array_slice($words, 0, $i)), ' .,-–');
+				}
+			}
+		}
+		foreach ($field !== null ? [] : $head as $l) {   // with a recipient on the sheet: ownHead()
+			$i = array_search($l, $lines, true);
+			$b = $i !== false && preg_match(self::TOWN, $l[3]) ? self::block($lines, $i) : null;
+			if ($b !== null && !$b['said'] && !Names::isPlace($b['name']) && Names::person($b['name']) === '' && preg_match('/^\p{Lu}[^\d:@]{2,60}$/u', $b['name'])) {
+				return $b['name'];
+			}
+		}
+		return '';
 	}
 
 	/** A line of a company's name with the one below it, when that goes on with it: "Sample Energy" / "and Water Ltd"; '' when it does not. */

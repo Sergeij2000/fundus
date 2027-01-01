@@ -1597,6 +1597,8 @@ OC.L10N.register(
         "only if it is:": "nur wenn es ist:",
         "Takes every document of this kind, whoever it is from:": "Nimmt jedes Dokument dieser Art auf, egal von wem:",
         "takes every document of the kind “{name}”, whoever it is from": "nimmt jedes Dokument der Art „{name}“ auf, egal von wem",
+        "States behind a town": "Bundesstaaten hinter einem Ort",
+        "“Sample Town, NV 12345” is a place, not the company “Sample Town N.V.”. Capital and small letters count here.": "„Musterstadt, NV 12345“ ist ein Ort, nicht die Firma „Musterstadt N.V.“. Groß- und Kleinschreibung zählt hier.",
         "Used lately": "Zuletzt benutzt",
         "New tab “{name}”": "Neues Register „{name}“",
         "Filing binder": "Ablageordner",
