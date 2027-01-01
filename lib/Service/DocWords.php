@@ -112,6 +112,8 @@ final class DocWords {
 			'de' => ['de', 'at', 'ch', 'li'], 'en' => ['co.uk', 'org.uk', 'gov.uk', 'ac.uk', 'uk', 'com.au', 'gov.au', 'co.nz', 'ie', 'us', 'ca', 'gov', 'edu'],
 			'any' => ['com', 'eu', 'net', 'org', 'fr', 'it', 'nl', 'io', 'lu', 'be']],
 		'firmkind' => ['group' => 'from', 'title' => 'Says what kind of company it is', 'hint' => 'No part of its name: “Sample Vertriebsgesellschaft” is filed as “Sample”.', 'de' => ['*gesellschaft*', '*handels*', '*vertriebs*'], 'en' => ['*holding*']],
+		'phoneno' => ['group' => 'from', 'title' => 'Before a phone number', 'hint' => 'Two spellings of a sender are put together only when a number or web address on their documents is the same.',
+			'de' => ['Telefon', 'Tel.' => 'Tel\.?', 'Mobil', 'Telefax'], 'en' => ['Phone', 'Telephone', 'Mobile', 'Fax']],
 		'nomail' => ['group' => 'from', 'title' => 'Never a sender', 'hint' => 'Addresses at these providers name no company: “max.sample@gmail.com”. Written without the ending.',
 			'any' => ['gmail', 'googlemail', 'gmx', 'web', 't-online', 'outlook', 'hotmail', 'icloud', 'me', 'mac', 'yahoo', 'aol', 'posteo', 'mailbox', 'freenet', 'arcor', 'live', 'protonmail', 'proton',
 				'example', 'w3', 'schema', 'adobe', 'microsoft']],

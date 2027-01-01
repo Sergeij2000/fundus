@@ -451,10 +451,12 @@ trait BinderLines {
 		if ($k !== 'person') {
 			$only = $want === [] ? Slots::firmOf($k) : '';
 			$less = $hide === [] ? [] : $this->store->senders($uid, $hide);
+			$right = $this->misread($uid);
 			foreach ($all['from'] as $v => $n) {
 				$v = (string)$v;
 				if ($n > ($less[$v] ?? 0) && ($only === '' || preg_match($only, $v))) {
-					$put($whole === [] ? $v : ($whole[Slots::core(Slots::firm($v, false))] ?? $v), $n - ($less[$v] ?? 0));
+					$as = $right[$v][0] ?? $v;   // counted with the right one (Misread)
+					$put($whole === [] ? $as : ($whole[Slots::core(Slots::firm($as, false))] ?? $as), $n - ($less[$v] ?? 0));
 				}
 			}
 		}

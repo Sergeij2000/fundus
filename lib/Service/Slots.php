@@ -521,9 +521,9 @@ final class Slots {
 	/**
 	 * The IBANs on a paper, those whose check digits are right first – of every country that has them, by its own make-up (lib/Data/iban.php,
 	 * 1.3.6.19). A scan's O for 0 and l for 1 are read as digits where the country has digits, and the groups may be set apart in any way.
-	 * @return array<string,int> IBAN => where it stands
+	 * @param bool $sure only those with right check digits @return array<string,int> IBAN => where it stands
 	 */
-	private static function ibans(string $raw): array {
+	public static function ibans(string $raw, bool $sure = false): array {
 		$good = $rest = [];
 		preg_match_all('/(?<![\p{L}\d])([A-Z]{2})[ ]?([\dOIl]{2})(?=[ ]{0,2}[A-Za-z\d])/u', $raw, $m, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
 		foreach ($m as $x) {
@@ -555,7 +555,7 @@ final class Slots {
 			}
 			$rem === 1 ? $good[$iban] ??= $x[0][1] : $rest[$iban] ??= $x[0][1];
 		}
-		return $good + $rest;
+		return $sure ? $good : $good + $rest;
 	}
 
 	/** The IBAN of the account a paper is about, '' when it bears none. */

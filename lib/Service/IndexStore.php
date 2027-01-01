@@ -3030,6 +3030,11 @@ class IndexStore {
 		return $out;
 	}
 
+	/** The entries of this user with one of these senders, as read. @param list<string> $names @return int[] */
+	public function withSender(string $uid, array $names): array {
+		return array_keys(array_filter($this->ownersOf(array_keys($this->classWhere('sender', $names))), fn ($o) => $o === $uid));
+	}
+
 	private function classWhere(string $col, array $values): array {
 		$out = [];
 		foreach (array_chunk($values, self::CHUNK) as $chunk) {

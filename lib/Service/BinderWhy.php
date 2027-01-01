@@ -24,6 +24,11 @@ trait BinderWhy {
 			$p['why'] = !empty($p['priv']) ? [$this->l->t('It lies in one of your private folders.')]
 				: (isset($nodes[$p['id']], $u[$id]) ? $this->nodeWhy($uid, $nodes, (int)$p['id'], $id, $u) : []);
 		}
+		$read = $places === [] ? '' : (string)($this->store->classesOf([$id])[$id][1] ?? '');
+		if ($read !== '' && isset($u[$id]) && $u[$id]['sender'] !== $read && ($x = $this->misread($uid)[$read] ?? null) !== null) {
+			$places[0]['why'][] = str_replace(['{read}', '{name}', '{what}'], [$read, $x[0], ['iban' => $this->l->t('IBAN'), 'phone' => $this->l->t('phone number'), 'tax' => $this->l->t('tax number')][$x[1]] ?? $this->l->t('web address')],
+				$this->l->t('The sender was read as “{read}” and counts as “{name}”: the same {what} stands on the documents of both.'));
+		}
 		if ($places !== [] && TextSound::marked((string)($this->store->heads([$id], 4, false)[$id] ?? ''))) {
 			$places[0]['why'][] = $this->l->t('The text inside this PDF is damaged: Fundus only goes by its name, folder and sender.');
 		}

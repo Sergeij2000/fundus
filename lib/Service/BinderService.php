@@ -956,11 +956,15 @@ class BinderService {
 			}
 		}
 		$cls = $this->store->classesOf(array_keys($docs));
+		$right = $this->misread($uid);
 		foreach ($docs as $f => $d) {
 			if ((string)($d['kind'] ?? '') === 'code' && !isset($byHand[(int)$f])) {
 				continue;
 			}
 			$c = $cls[$f] ?? ['', ''];
+			if (isset($right[$c[1]]) && !((int)($c[4] ?? 0) & IndexStore::HAND_SENDER)) {
+				$c[1] = $right[$c[1]][0];   // Misread, rule 5: from here on everybody sees the right one
+			}
 			$out[(int)$f] = ['path' => (string)($paths[$f] ?? $d['path'] ?? ''), 'sender' => (string)$c[1], 'note' => (string)($d['note'] ?? ''),
 				'doctype' => (string)$c[0], 'kind' => (string)($d['kind'] ?? ''), 'mime' => (string)($d['mimetype'] ?? ''),
 				'owner' => (string)($d['owner'] ?? $uid), 'image' => self::isPicture((string)($d['mimetype'] ?? ''), (string)($d['path'] ?? '')), 'clip' => (string)($d['kind'] ?? '') === 'clip',

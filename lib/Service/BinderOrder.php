@@ -448,6 +448,42 @@ trait BinderOrder {
 		return isset($out['account']) ? ['account' => $this->withHolders($uid, $out['account'])] + $out : $out;
 	}
 
+	/** The names the reader has entered for senders: at the levels, as aliases, in the rules. @return list<string> */
+	public function toldSenders(string $uid): array {
+		$out = [];
+		foreach ($this->slotStore($uid)['vals'] as $k => $vals) {
+			foreach ($this->kindOf($this->slotStore($uid), (string)$k) === 'name' ? $vals : [] as $v) {
+				array_push($out, (string)$v['n'], ...array_map('strval', (array)$v['w']));
+			}
+		}
+		foreach ($this->nodes($uid) as $n) {
+			array_push($out, ...array_map('strval', $n['rules']['senders'] ?? []));
+			foreach (array_merge([], ...($n['rules']['lines'] ?? [])) as $p) {
+				if (!in_array($p[0], ['to', 'word', 'folder'], true)) {
+					$out[] = (string)$p[1];
+				}
+			}
+		}
+		return array_values(array_unique(array_filter($out, fn ($x) => $x !== '')));
+	}
+
+	/** @var array<string,array<string,array{0:string,1:string}>> */
+	private array $misreadOf = [];
+
+	/** Senders read wrongly => [the right one, by what] (Misread), without those the reader has entered as they are. */
+	private function misread(string $uid): array {
+		if (!isset($this->misreadOf[$uid])) {
+			try {
+				$all = \OCP\Server::get(Misread::class)->of($uid);
+			} catch (\Throwable $e) {
+				$all = [];   // as read
+			}
+			$told = $all === [] ? [] : array_fill_keys(array_map(Slots::nameKey(...), $this->toldSenders($uid)), true);
+			$this->misreadOf[$uid] = array_filter($all, fn ($n) => !isset($told[Slots::nameKey((string)$n)]), ARRAY_FILTER_USE_KEY);
+		}
+		return $this->misreadOf[$uid];
+	}
+
 	/** @var array<string,array<string,string>> uid => a name's key => the spelling that stands for all */
 	private array $spelled = [];
 

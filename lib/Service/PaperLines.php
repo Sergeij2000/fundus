@@ -183,6 +183,17 @@ class PaperLines {
 		}
 	}
 
+	/** The reader's own accounts: those his statements are about. @return array<string,true> by Slots::accountKey() */
+	public function accounts(string $uid): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->selectDistinct('p.account')->from('fundus_paper', 'p')->innerJoin('p', 'fundus_docs', 'd', 'd.file_id = p.file_id')
+			->where($qb->expr()->eq('d.owner', $qb->createNamedParameter($uid)))->andWhere($qb->expr()->neq('p.account', $qb->createNamedParameter('')));
+		$r = $qb->executeQuery();
+		$out = array_fill_keys(array_map('strval', array_column($r->fetchAll(), 'account')), true);
+		$r->closeCursor();
+		return $out;
+	}
+
 	/** Persons at least so many of this user's papers are addressed to: he and his family. @return array<string,true> by key() */
 	public function household(string $uid, int $least = 8): array {
 		try {

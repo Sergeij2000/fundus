@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.62 — 2027-01-01
+**Added**
+- Senders misread from a scan ("Musikschu1e Lerche") are filed with the right one by themselves. Two things have to come together: the spelling is almost the same, and an IBAN, phone number, tax number or web address on the documents of both is the same. Numbers that other senders have on their papers, too, such as your own IBAN, do not count. Persons are never put together.
+- The properties of such a document say what was read, what it counts as and why. `occ fundus:names --misread` lists all of them.
+- Names you have entered yourself stay as they are; to keep two apart, enter both.
+
 ## 1.3.6.61 — 2027-01-01
 **Fixed**
 - Senders no longer lose half of their name: a company called after a person ("Musikschule Hans-Lerche") was cut behind the given name when the hyphen had blanks around it, or was missing. Names and aliases entered in the cut form go on working.

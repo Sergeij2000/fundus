@@ -62,7 +62,7 @@ final class NameList {
 		return $d;
 	}
 
-	/** Rule 2, for the background job. @param list<string> $uids */
+	/** Rule 2, for the background job; and the senders read wrongly among them (Misread). @param list<string> $uids */
 	public function refresh(array $uids): void {
 		foreach ($uids as $uid) {   // commits: one per user
 			$qb = $this->db->getQueryBuilder();
@@ -71,7 +71,16 @@ final class NameList {
 			$at = $r->fetchOne();
 			$r->closeCursor();
 			if ($at === false || $this->isOld(['at' => (int)$at]) || $this->store->classesLeft($uid) > 0) {
-				$this->keep($uid);
+				$from = $this->keep($uid)['from'];
+			} else {
+				$from = null;
+			}
+			if ($this->store->classesLeft($uid) === 0) {
+				$told = \OCP\Server::get(BinderService::class)->toldSenders($uid);
+				$ids = \OCP\Server::get(Misread::class)->refresh($uid, $from ?? $this->of($uid)['from'], $told);
+				if ($ids !== []) {
+					$this->store->touched($ids);
+				}
 			}
 		}
 	}
