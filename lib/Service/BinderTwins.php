@@ -95,6 +95,15 @@ trait BinderTwins {
 				return $c;
 			}
 		}
+		// made firm when company names were cut (Firms, rule 7)
+		foreach ($kind !== 'person' && (in_array($kind, Slots::NAMES, true) || Slots::own($kind)) ? Firms::once($name) : [] as $o) {
+			foreach ($nodes as $c => $n) {
+				$of = $n['parent'] === $id ? $n['rules']['of'] ?? null : null;
+				if ($of !== null && $of[0] === $kind && in_array($of[1], [mb_strtolower($o, 'UTF-8'), Slots::nameKey($o)], true)) {
+					return $c;
+				}
+			}
+		}
 		return null;
 	}
 

@@ -221,6 +221,9 @@ final class Names {
 	/** A name as compared: the natural order, small letters, a hyphen like a space ("N tv" also takes "n-tv", 1.3.5.3). */
 	public static function same(string $s): string {
 		$s = str_contains($s, ',') ? implode("\n", array_map(fn ($l) => self::natural($l), explode("\n", $s))) : $s;
+		if (preg_match('/["“”„«»‹›\'’‘‚]/u', $s)) {   // quotes are no part of a name (Firms, rule 2); "L'Angolo" keeps its sign
+			$s = preg_replace(['/["“”„«»‹›]|(?<!\p{L})[\'’‘‚]|[\'’‘‚](?!\p{L})/u', '/  +/'], ['', ' '], $s) ?? $s;
+		}
 		return strtr(mb_strtolower($s, 'UTF-8'), ['-' => ' ', "\u{2011}" => ' ']);
 	}
 

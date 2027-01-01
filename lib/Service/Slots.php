@@ -40,7 +40,7 @@ final class Slots {
 	public const NAMES = ['person', 'sender', 'doctor', 'bank'];
 	public const MAX_LEVELS = 6;
 	/** Raise when a value is read otherwise from the same text: what is kept of the filing is counted anew (BinderOrder::slotKey()). 1: 1.3.6.31; 2: Names, 1.3.6.32; 3: PaperRoles, 1.3.6.38; 4: names only by their place, 1.3.6.39; 5: the star, 1.3.6.40; 6: aliases of words and numbers, 1.3.6.43; 7: the star takes couples, 1.3.6.45; 8: what was read by itself goes through the entries, 1.3.6.55 */
-	public const RULE = 10;
+	public const RULE = 11;
 
 	private const PLATE = '(?:[A-ZÄÖÜ]{1,3}-[A-Z]{1,2}[ ]?\d{1,4}[HE]?|D-[A-Z]{4}|D-\d{4}|(?:OE|HB|PH|OK|SP|OY|SE|LN|OO|LX)-[A-Z]{3}|[GFI]-[A-Z]{4})';
 	private const IBAN = '[A-Z]{2}\d{2}(?:[ ]?[A-Z\d]{4}){3,7}(?:[ ]?[A-Z\d]{1,3})?';
@@ -95,18 +95,17 @@ final class Slots {
 		return str_contains($c, ' ') || $c === $n ? $c : $n;   // one word left of several says too little: "Praxis Beispiel" stays whole
 	}
 
-	/** A company without its legal form and what follows, cut as Fundus cuts senders (DocTypes): "Sample Management GmbH", "Sample GmbH" → "Sample Management", "Sample".
+	/** A company as senders are written (Firms): "Sample Management GmbH" → "Sample Management".
 	 *  @param bool $only only of what has such a form, else '' */
 	public static function firm(string $n, bool $only = true): string {
-		$s = preg_replace('/[ ,]+(?:' . DocWords::of('forms') . ')(?!\p{L}).*$/u', '', $n, 1, $has) ?? $n;
-		return $has === 0 || self::isDoctor($n) ? ($only ? '' : $n) : (DocTypes::shortName($s) ?: $s);
+		return !Firms::hasForm($n) || self::isDoctor($n) ? ($only ? '' : $n) : (Firms::name($n) ?: $n);
 	}
 
 	/** The ways a name of a level may stand on a paper, as core() writes them, the usual one first; persons: Names. @return list<string> */
 	public static function forms(string $k, string $w): array {
 		$w = Names::tame($w);
 		return $k === 'person' || Names::person($w) !== '' ? Names::forms($w) : array_values(array_unique(array_filter([self::core(Names::natural($w)), self::core($w),
-			str_contains($s = $k === 'kind' ? '' : self::firm($w), ' ') ? self::core($s) : ''], fn ($x) => $x !== '')));   // one word alone says too little: valueOf()
+			str_contains($s = $k === 'kind' ? '' : self::firm($w), ' ') ? self::core($s) : '', $k !== 'kind' && str_contains($p = Firms::plain(' ' . self::core(self::firm($w, false)) . ' '), ' ') ? $p : ''], fn ($x) => $x !== '')));   // one word alone says too little: valueOf()
 	}
 
 	/** All forms of several names. @param array $words @return list<string> */
@@ -181,8 +180,12 @@ final class Slots {
 		if (($v = self::entryWith($slot, $forms, $name)) !== null) {
 			return [self::nameKey($v['n']), $v['n']];
 		}
-		$cut = self::kind($slot['id'], $slot['how'] ?? '') === 'name' && $slot['id'] !== 'person' ? DocTypes::onceCut($name) : '';
-		return $cut === '' ? null : self::entryOf($slot, $cut);
+		foreach (self::kind($slot['id'], $slot['how'] ?? '') === 'name' && $slot['id'] !== 'person' ? Firms::once($name) : [] as $cut) {   // entered when names were cut (Firms, rule 7)
+			if (($v = self::entryWith($slot, self::forms($slot['id'], $cut), $cut)) !== null) {
+				return [self::nameKey($v['n']), $v['n']];
+			}
+		}
+		return null;
 	}
 
 	/** The entry of the list that is this name: the exact one first, then one with a star, then the same person with or without "Dr." (Names, rule 9). @param list<string> $forms */

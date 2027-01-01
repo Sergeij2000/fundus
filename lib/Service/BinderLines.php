@@ -447,7 +447,7 @@ trait BinderLines {
 		$out = [];
 		$put = function (string $v, int $n) use (&$out, $s, $k, $uid, $vals, $told, $fits, $also): void {
 			$as = $vals === [] ? null : self::toldAs($k, $vals, $v);
-			[$key, $name] = self::renamed($s['names'][$k] ?? [], [Slots::nameKey($as ?? $v), $as ?? $v]);
+			[$key, $name] = self::renamed($s['names'][$k] ?? [], self::asBefore($k === 'person' ? [] : $s['names'][$k] ?? [], [Slots::nameKey($as ?? $v), $as ?? $v]));
 			if (!isset($out[$key])) {
 				if (!$fits($v) && ($as === null || !$fits($name))) {
 					return;

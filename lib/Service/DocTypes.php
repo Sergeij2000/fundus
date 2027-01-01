@@ -14,7 +14,7 @@ namespace OCA\Fundus\Service;
  */
 class DocTypes {
 	/** Raise to classify every entry anew (IndexStore::fillClasses). */
-	public const RULE = '21';   // 21: names with all their parts (Names, rule 8; 1.3.6.66); 20: a name does not end behind a title (1.3.6.63); 19: senders with their whole name, a booking is a journey only with signs of one (1.3.6.61); 18: a paper is what it says of itself (PaperKind, 1.3.6.60); 16: a bank's paper is no invoice, securities are a kind (1.3.6.56); 15: by the place on the sheet (1.3.6.38); 14: persons by Names, no street as a sender (1.3.6.32); 13: what a statement is, told in one place (Slots::isStatement(), 1.3.6.29); 12: a statement's sender is its bank (1.3.6.28); 11: both languages from one table (DocWords, 1.3.5.26); 10: a sender from a web address as the text writes it ("n-tv", 1.3.5.3); 9: no areas (1.2.7.4) – everything recognised anew, the column emptied; 2: areas, the property-management types, the admin's list (1.2.6.38); 3: the subject (1.2.6.45); 4: mail attachments, addresses, mended subjects and senders (1.2.6.46); 5: no thin subjects, numbers, no type word in a sender (1.2.6.47); 6: no sentences as subject (1.2.6.49); 7: a mail's number in its heading (1.2.6.51); 8: the matter's number by type (1.2.6.52)
+	public const RULE = '22';   // 22: companies with their whole name (Firms, 1.3.6.69); 21: names with all their parts (Names, rule 8; 1.3.6.66); 20: a name does not end behind a title (1.3.6.63); 19: senders with their whole name, a booking is a journey only with signs of one (1.3.6.61); 18: a paper is what it says of itself (PaperKind, 1.3.6.60); 16: a bank's paper is no invoice, securities are a kind (1.3.6.56); 15: by the place on the sheet (1.3.6.38); 14: persons by Names, no street as a sender (1.3.6.32); 13: what a statement is, told in one place (Slots::isStatement(), 1.3.6.29); 12: a statement's sender is its bank (1.3.6.28); 11: both languages from one table (DocWords, 1.3.5.26); 10: a sender from a web address as the text writes it ("n-tv", 1.3.5.3); 9: no areas (1.2.7.4) – everything recognised anew, the column emptied; 2: areas, the property-management types, the admin's list (1.2.6.38); 3: the subject (1.2.6.45); 4: mail attachments, addresses, mended subjects and senders (1.2.6.46); 5: no thin subjects, numbers, no type word in a sender (1.2.6.47); 6: no sentences as subject (1.2.6.49); 7: a mail's number in its heading (1.2.6.51); 8: the matter's number by type (1.2.6.52)
 
 	// the words themselves, German and English: DocWords, nowhere else (1.3.5.26)
 
@@ -293,11 +293,6 @@ class DocTypes {
 		return preg_match('/\p{L}{3}/u', $s) ? $s : '';
 	}
 
-	/** Words that head a document before the sender's name – no part of the name. */
-	private static function docWords(): array {
-		return array_fill_keys(DocWords::words('before'), 1);
-	}
-
 	/** "info@muster.de", "@muster.de", "muster.de": a mail address or domain, no company name. */
 	public static function isAddress(string $x): bool {
 		return (bool)preg_match('/^(?:[^\s@]+@|@)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}$/i', trim($x));
@@ -324,7 +319,7 @@ class DocTypes {
 	private static function mailSender(string $from, string $text): string {
 		$from = trim($from);
 		if ($from !== '' && !str_contains($from, '@')) {
-			$s = Names::person($from) !== '' ? Names::listed($from) : self::shortName($from);   // "Muster, Max" and "Max Muster" are one sender (1.3.6.32, Jo)
+			$s = Names::person($from) !== '' ? Names::listed($from) : Firms::name($from);   // "Muster, Max" and "Max Muster" are one sender (1.3.6.32, Jo)
 			if ($s !== '') {
 				return $s;
 			}
@@ -351,7 +346,7 @@ class DocTypes {
 		return $person !== '' ? Names::listed($person, true) : $company;
 	}
 
-	/** The sender PaperRoles found, as senders are written: a company short ("Sample Heating GmbH & Co. KG" → "Sample Heating"), so that rules made before go on finding it. */
+	/** The sender PaperRoles found, as senders are written: a company without its legal form (Firms). */
 	public static function paperSender(array $roles): string {
 		$n = Names::joined((string)$roles['from']);
 		if ($n === '' || $roles['fromFrom'] === 'bank') {
@@ -360,27 +355,12 @@ class DocTypes {
 		if (Names::person($n) !== '') {
 			return Names::listed($n);
 		}
-		$firm = !Slots::isDoctor($n) && preg_match('/(?<!\p{L})(?:' . DocWords::of('forms') . ')(?!\p{L})/u', $n);
-		return $firm ? (self::shortName($n) ?: $n) : $n;   // "Praxis Dr. med. Beispiel", "Stadtwerke Musterstadt": whole
+		return !Slots::isDoctor($n) && Firms::hasForm($n) ? (Firms::name($n) ?: $n) : Firms::tidy($n);   // "Praxis Dr. med. Beispiel", "Stadtwerke Musterstadt": whole
 	}
 
 	/** A company by its legal form or a web address in this text. Its text is chosen by the caller: the head of a document, or letterhead and foot (PaperRoles). */
 	public static function company(string $head): string {
-		$forms = DocWords::of('forms');
-		$names = [];
-		if (preg_match_all('/((?:[A-ZÄÖÜ0-9][\p{L}0-9&.\'\-]*\s+){0,4}[A-ZÄÖÜ0-9][\p{L}0-9&.\'\-]*)\s+(?:' . $forms . ')(?![\p{L}])/u', $head, $mm)) {
-			foreach ($mm[1] as $n) {
-				// words over several lines: those of an address above are no part of the name (1.3.6.32: "Musterweg 1" was a sender)
-				$l = explode("\n", $n);
-				while (count($l) > 1 && (trim($l[0]) === '' || preg_match('/\d/', $l[0]))) {
-					array_shift($l);
-				}
-				$s = self::shortName(implode(' ', $l));
-				if ($s !== '' && !Names::isPlace($s)) {
-					$names[$s] = ($names[$s] ?? 0) + 1;
-				}
-			}
-		}
+		$names = Firms::inText($head);
 		$domains = [];
 		if (preg_match_all('/(?:www\.|@|https?:\/\/)([a-z0-9-]+\.)*?([a-z0-9-]{2,})\.(?:' . DocWords::of('domains') . ')\b/i', $head, $md)) {
 			foreach ($md[2] as $d) {
@@ -407,87 +387,6 @@ class DocTypes {
 			return self::domainName((string)array_key_first($domains), $head);
 		}
 		return '';
-	}
-
-	/**
-	 * "Apple Distribution International" → "Apple", "Deutsche Telekom" → "Deutsche Telekom": two words, and as many more as the name needs to be one. Behind a given
-	 * name or a small word it goes on: "Musikschule Hans Lerche", "Hotel am See" – cut to two, such senders had half a name and matched nothing (1.3.6.61, Jo).
-	 */
-	public static function shortName(string $n): string {
-		$n = Names::joined(trim(preg_replace('/\s+/u', ' ', preg_replace('/["“”„<>]|\(.*?\)/u', ' ', $n))));
-		$keep = [];
-		$all = explode(' ', $n);
-		$skip = 0;
-		$open = false;   // behind a title: the name is still to come (Names, rule 8)
-		foreach ($all as $i => $w) {
-			if ($skip > 0) {
-				$skip--;
-				continue;
-			}
-			if (($t = Names::titles($all, $i)) > 0) {
-				array_push($keep, ...array_slice($all, $i, $t));
-				$skip = $t - 1;
-				$open = true;
-				continue;
-			}
-			$lw = mb_strtolower(rtrim($w, ',.'), 'UTF-8');
-			// numbers before the name ("24 Firma 1 MUSTER …" – a date's end and a list number, 1.2.6.46): left out; so is a
-			// document's word before it ("Rechnung Apple Distribution …" → "Apple", 1.2.6.47)
-			if ($keep === [] && (!preg_match('/\p{L}/u', $w) || isset(self::docWords()[$lw]))) {
-				continue;
-			}
-			if ($keep !== [] && preg_match('/^(?:und|and|&|\+)$/iu', $w) && Names::titles($all, $i + 1) > 0) {
-				$keep[] = $w;   // "Praxis Dr. Meise und Dr. Amsel" (1.3.6.63)
-				continue;
-			}
-			// "Electro-Handelsgesellschaft", "Vertriebsgesellschaft": the kind of company, not its name
-			if ($w === '' || ($keep === [] || !self::goesOn($keep)) && in_array($lw, DocWords::words('short'), true) || preg_match('/(?<!\p{L})(?:' . DocWords::of('firmkind') . ')(?!\p{L})/u', $lw)) {
-				// "Immobilienverwaltungsgesellschaft": the trade before it is part of the name (1.2.6.45)
-				if (preg_match('/^(\p{L}{6,}?)s?-?gesellschaft/iu', rtrim($w, ',.'), $m) && !preg_match('/handels|vertriebs|holding|beteiligungs|^verwaltungs$/u', mb_strtolower($m[1], 'UTF-8') . 's')) {
-					$keep[] = $m[1];
-					if (count($keep) === 2) {
-						break;
-					}
-				}
-				if ($keep !== []) {
-					break;   // a filler after the name ends it
-				}
-				continue;
-			}
-			$keep[] = rtrim($w, ',');
-			$open = false;
-			$next = str_ends_with($w, ',') ? '' : (string)($all[$i + 1] ?? '');
-			$on = $next !== '' && (self::goesOn($keep) || Names::isSmall($next) || Names::isGeneration($next) || Names::titles($all, $i + 1) > 0
-				|| (preg_match('/^(?:und|and|&|\+)$/iu', $next) && Names::titles($all, $i + 2) > 0));
-			if ((count($keep) >= 2 && !$on) || count($keep) >= 20) {
-				break;
-			}
-		}
-		// "Immobilienverwaltungs GmbH", "…verwaltungs-gesellschaft": no joining s left over (1.2.6.45, Jo: "MUSTER Immobilienverwaltungs")
-		if ($keep !== []) {
-			$i = count($keep) - 1;
-			$keep[$i] = (string)preg_replace('/(\p{L}{3}(ung|heit|keit|schaft|ion|ität))s-?$/u', '$1', rtrim($keep[$i], ',.'));
-		}
-		$s = trim(implode(' ', $keep), " ,.-");
-		if ($open) {
-			return '';   // "Praxis Dr. med.": whose? Half a name would put all doctors into one tab
-		}
-		// a name needs letters, and no sentence start ("Sehr", "Ihre")
-		if (!preg_match('/\p{L}{2}/u', $s) || preg_match('/^(' . DocWords::of('nofirm') . ')\b/iu', $s)) {
-			return '';
-		}
-		return $s;
-	}
-
-	/** "Musikschule Hans-Lerche" → "Musikschule Hans", as it was cut until 1.3.6.60: names and aliases entered that way go on finding it. '': never cut. */
-	public static function onceCut(string $n): string {
-		return preg_match('/^(\S+ (\p{L}+))[ \-]\p{L}/u', $n, $m) && self::goesOn([$m[1], $m[2]]) ? $m[1] : '';
-	}
-
-	/** Is a name unfinished behind these words? @param list<string> $keep */
-	private static function goesOn(array $keep): bool {
-		$w = (string)end($keep);
-		return preg_match('/^\p{Ll}{2,4}$|^(?:\p{L}|St)\.$|^[&+]$/u', $w) === 1 || Names::isSmall($w) || DocWords::has('given', mb_strtolower($w, 'UTF-8'));
 	}
 
 	/**

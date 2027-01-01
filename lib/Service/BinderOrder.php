@@ -446,7 +446,10 @@ trait BinderOrder {
 						if ($k !== 'person' || is_string($said)) {   // a recipient read on the paper is written as it should be already (Slots::person())
 							$v[1] = $this->shownAt($uid, $k, $v[1]);
 						}
-						$out[$k][$f] = self::renamed($s['names'][$k] ?? [], $v);
+						if (is_array($said) && in_array($def['how'], ['sender', 'doctor'], true)) {
+							$v = $this->grown($uid, $k, $v);
+						}
+						$out[$k][$f] = self::renamed($s['names'][$k] ?? [], Slots::kind($k, $def['how']) === 'name' && $k !== 'person' ? self::asBefore($s['names'][$k] ?? [], $v) : $v);
 					}
 				}
 			}
@@ -515,7 +518,7 @@ trait BinderOrder {
 	/** "Praxis Dr. med. Meise" and "Dr. Meise" are one (DocWords, 'around'), and a person with and without "Dr." (Names, rule 9). */
 	private static function spellingKey(string $n): string {
 		return Slots::isDoctor($n) || Names::person($n) !== '' ? '+' . Names::untitled(Slots::core(Names::natural($n)))
-			: preg_replace('/(?<=\p{L}) (?:' . DocWords::normed('forms') . ')$/u', '', Slots::nameKey($n)) ?? '';   // in capitals the legal form is not seen as one
+			: Firms::key($n);
 	}
 
 	/** @param list<string> $from all senders @return array<string,array{0:string,1:list<string>}> as $spelled */
@@ -659,6 +662,47 @@ trait BinderOrder {
 			}
 		}
 		return $v;
+	}
+
+	/** A tab renamed when company names were cut ("Sample Estate") goes on for the whole name "Sample Estate Management" (Firms, rule 7). @param array{0:string,1:string} $v */
+	private static function asBefore(array $names, array $v): array {
+		foreach ($names === [] || isset($names[$v[0]]) ? [] : Firms::once((string)$v[1]) as $o) {
+			foreach ([mb_strtolower($o, 'UTF-8'), Slots::nameKey($o)] as $key) {
+				if (isset($names[$key])) {
+					return [$key, $o];
+				}
+			}
+		}
+		return $v;
+	}
+
+	/** @var array<string,array<string,array<string,string>>> uid => name as it was cut => the senders it is now */
+	private array $grownOf = [];
+
+	/** A paper filed by hand into a tab that made itself knows the tab by the short name: when that is exactly one sender today, it lies with him. @param array{0:string,1:string} $v */
+	private function grown(string $uid, string $k, array $v): array {
+		if ($uid === '' || $this->isTold($uid, $k, (string)$v[0]) || isset($this->slotStore($uid)['names'][$k][$v[0]])) {
+			return $v;
+		}
+		if (!isset($this->grownOf[$uid])) {
+			$this->grownOf[$uid] = $is = [];
+			foreach (array_keys(\OCP\Server::get(NameList::class)->of($uid)['from']) as $n) {
+				$n = (string)$n;
+				$is[Slots::nameKey($n)] = true;
+				foreach (Firms::once($n) as $o) {
+					$this->grownOf[$uid][Slots::nameKey($o)][Firms::key($n)] = $n;
+				}
+			}
+			$this->grownOf[$uid] = array_diff_key($this->grownOf[$uid], $is);   // a sender still called so is that one
+		}
+		$now = $this->grownOf[$uid][Slots::nameKey((string)$v[1])] ?? [];
+		return count($now) === 1 ? $this->oneSpelling($uid, [mb_strtolower(Names::natural((string)end($now)), 'UTF-8'), (string)end($now)], []) : $v;
+	}
+
+	/** The papers filed by hand into tabs of senders that made themselves: where they lie hangs on who the senders are (grown()). @return int[] */
+	public function byHandAtSenders(string $uid): array {
+		$docs = $this->slotStore($uid)['docs'];
+		return array_map('intval', array_keys(array_filter($docs['sender'] ?? [], 'is_array') + array_filter($docs['doctor'] ?? [], 'is_array')));
 	}
 
 	// ------------------------------------------------------------------ rule 4

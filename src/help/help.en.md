@@ -540,6 +540,8 @@ Fundus tells the kind of a document by what the document says of itself: first i
 
 Titles and additions belong to a name: “Prof. Dr. med. dent. Erika Sample”, “Dipl.-Ing. (FH) Max Sample”, “Max Graf von Sample”, “Max Sample jun.”, and those of other countries such as “Dott.ssa”, “MUDr.” or “mgr inż.”. A name never ends behind a title. “Dr. med. Erika Sample”, “Dr. Erika Sample” and “Erika Sample” are one person and share one tab with the fullest name, when the given name is known. To keep them apart, enter both. “Practice Dr. Sample” without a given name stays by itself, and “Max Sample jun.” is somebody else than “Max Sample”. Degrees behind the name (“MBA”) are left out.
 
+Fundus takes the whole name of a company, without its legal form: “Hotel ‘Golden Lion’ Ltd” is called “Hotel Golden Lion”, “Sample & Sons Ltd” is called “Sample & Sons”. Quotes, hyphens and capitals make no other company, nor does “and” instead of “&”. Fillers such as “International”, “Group” or “Distribution” end the name. All these words and the legal forms are listed in the document recognition. If you entered a company by its short name before, that entry goes on. To keep two companies apart whose names begin alike, enter the long name, too.
+
 The words for it, for names of persons, subject, date and numbers stand in lists. The administrator sees and changes all of them in the administration settings of Fundus under **Document recognition**:
 
 - **Look for a word** shows whether a word is in a list, and in which.

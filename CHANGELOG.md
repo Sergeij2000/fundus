@@ -3,6 +3,16 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.69 — 2027-01-01
+**Changed**
+- Companies are recognised with their whole name instead of its first two words: "Sample & Sons", "Hotel at the Lake", "City Works Sampletown Grid", "1&1", names in quotes of any kind. The legal form is left out. Quotes, hyphens, capitals and "and" instead of "&" make no other company.
+- Many more legal forms, German ones and those of other countries; also in lines written in capitals. An owner or a branch behind the name does not belong to it.
+- Fillers such as "International" still end the name; "Newsletter", "Support" and "Team" are new among them.
+- Entries, aliases and renamed or fixed tabs with the former short names go on. All documents are recognised once more in the background.
+
+**Added**
+- Document recognition: lists for words that join two names, small words in a company name, and what ends it.
+
 ## 1.3.6.68 — 2027-01-01
 **Changed**
 - "Dr. Erika Sample" and "Erika Sample" are one person and have one tab, named after the fullest spelling, for senders and recipients alike. Rules for one of the two take both. This needs a known given name: "Practice Dr. Sample" stays by itself, and so does "Max Sample jun.".

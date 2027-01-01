@@ -77,6 +77,9 @@ final class NameList {
 				if ($old !== null) {   // who belongs together by the new list (1.3.6.68)
 					[$by, $to] = BinderService::movedBy($old, $new);
 					$ids = array_keys(($by === [] ? [] : array_fill_keys($this->store->withSender($uid, $by), true)) + $this->store->paper()->sentTo($to));
+					if (array_diff_key($old['from'], $new['from']) !== [] || array_diff_key($new['from'], $old['from']) !== []) {
+						$ids = array_merge($ids, \OCP\Server::get(BinderService::class)->byHandAtSenders($uid));
+					}
 					if ($ids !== []) {
 						$this->store->touched($ids);
 					}
