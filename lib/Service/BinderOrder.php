@@ -53,6 +53,12 @@ trait BinderOrder {
 					$this->slotsHeld[$uid][$part]['account'] = $new;
 				}
 			}
+			// filed by hand into a tab "Accounting" that had made itself before 1.3.6.80: a department is nobody's name, the sender recognised counts (Firms, rule 9)
+			foreach ($this->slotsHeld[$uid]['docs'] as $k => $said) {
+				if ($this->kindOf($this->slotsHeld[$uid], (string)$k) === 'name') {
+					$this->slotsHeld[$uid]['docs'][$k] = array_filter((array)$said, fn ($x) => !Firms::isDepartment((string)(is_array($x) ? $x[1] : $x)));
+				}
+			}
 			$this->slotsHeld[$uid] = $this->wholeAccounts($this->slotsHeld[$uid]);
 		}
 		return $this->slotsHeld[$uid];
@@ -420,7 +426,7 @@ trait BinderOrder {
 				$d = $u[$f];
 				$raw = Alike::page(TextSound::usable((string)($heads[$f] ?? '')));
 				$name = strtr((string)preg_replace('/\.[A-Za-z0-9]{1,5}$/', '', (string)($docs[$f]['name'] ?? '')), ['_' => ' ']);
-				$from = trim($d['sender'] . ' ' . $d['note']);   // written either way round (KINDS in Slots: a name is one, however it is written)
+				$from = strtr($d['line'], ["\n" => ' ']);   // written either way round (KINDS in Slots: a name is one, however it is written)
 				$doc = !$read ? ['', '', '', $d['sender'], $types[$d['doctype']] ?? '', '', $roles[$f] ?? null] : [
 					Slots::plainText(Alike::norm($name . ' ' . ($docs[$f]['title'] ?? '') . ' ' . ($cls[$f][3] ?? ''))), Slots::plainText(Alike::norm($raw)), $raw,
 					$d['sender'], $types[$d['doctype']] ?? '', Slots::bothWays($d['sender']) . Slots::plainText(Alike::norm($from)), $roles[$f] ?? null];
@@ -515,7 +521,7 @@ trait BinderOrder {
 				return [$key, $n];
 			}
 		}
-		return $n === '' || $n === $v[1] ? $v : [mb_strtolower(Names::natural($n), 'UTF-8'), $n];
+		return $n === '' || $n === $v[1] ? $v : [Slots::tabKey($n), $n];
 	}
 
 	/** @param list<string> $from all senders @return array<string,array{0:string,1:list<string>}> as $spelled */
@@ -528,7 +534,7 @@ trait BinderOrder {
 			if (!isset($out[$k]) || ($rank($n) <=> $rank($out[$k][0]) ?: strcmp($out[$k][0], $n)) > 0) {
 				$out[$k][0] = $n;
 			}
-			$out[$k][1][] = mb_strtolower(Names::natural($n), 'UTF-8');
+			$out[$k][1][] = Slots::tabKey($n);
 		}
 		return $out;
 	}
@@ -740,7 +746,7 @@ trait BinderOrder {
 			$this->grownOf[$uid] = array_diff_key($this->grownOf[$uid], $is);   // a sender still called so is that one
 		}
 		$now = $this->grownOf[$uid][Slots::nameKey((string)$v[1])] ?? [];
-		return count($now) === 1 ? $this->oneSpelling($uid, [mb_strtolower(Names::natural((string)end($now)), 'UTF-8'), (string)end($now)], []) : $v;
+		return count($now) === 1 ? $this->oneSpelling($uid, [Slots::tabKey((string)end($now)), (string)end($now)], []) : $v;
 	}
 
 	/** The papers filed by hand into tabs of senders that made themselves: where they lie hangs on who the senders are (grown()). @return int[] */

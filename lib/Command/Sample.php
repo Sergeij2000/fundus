@@ -93,7 +93,7 @@ class Sample extends Command {
 				if (!isset($text[$id])) {
 					continue;
 				}
-				$own = preg_match_all('/^From: (.*)$/m', explode(MailService::ATT_MARK, $text[$id])[0], $m) ? (string)end($m[1]) : '';
+				$own = \OCA\Fundus\Service\MailText::ends($text[$id])[0];
 				$output->writeln((string)json_encode(['n' => (int)$x['n'], 'name' => (string)$x['note'], 'from' => $own, 'was' => $was[$id][1] ?? '', 'now' => DocTypes::mailSender((string)$x['note'], $text[$id])],
 					JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE), OutputInterface::OUTPUT_RAW);
 				$n++;

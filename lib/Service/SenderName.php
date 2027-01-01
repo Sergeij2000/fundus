@@ -117,7 +117,7 @@ final class SenderName {
 	/** Rule 4. @param list<array> $lines */
 	public static function fuller(string $n, array $lines): string {
 		$bare = fn (string $s): string => mb_strtolower((string)preg_replace('/[^\p{L}\d]+/u', '', $s), 'UTF-8');
-		$short = $bare(Firms::hasForm($n) ? (Firms::name($n) ?: $n) : $n);
+		$short = $bare(Firms::bare($n));
 		if (mb_strlen($short, 'UTF-8') < 6) {
 			return $n;
 		}

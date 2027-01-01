@@ -283,7 +283,7 @@ trait BinderLines {
 		$all = $this->namesAt($uid, $k, $name);
 		$wild = array_filter($all, Names::isWild(...));
 		$ones = $this->onesOf($all);
-		$from = $wild === [] ? [] : array_filter($u, fn ($d) => self::meant($wild, $d['sender'] . "\n" . $d['note']));
+		$from = $wild === [] ? [] : array_filter($u, fn ($d) => self::meant($wild, $d['line']));
 		return $from + ($this->levelSet(self::cleanRules(['senders' => array_diff($all, $wild)]), $u) ?? []) + array_filter($u, fn ($d) => $d['sender'] !== '' && isset($ones[Names::one($d['sender'])])) + (Slots::own($k) ? $this->gotBy($uid, $k, $name) : []);
 	}
 
@@ -452,7 +452,7 @@ trait BinderLines {
 		$hide = array_keys($this->privateIds($uid));   // taken off each time (NameList, rule 3)
 		$q = self::short($q, 100);
 		if ($q !== '' && !Names::isWild($q)) {   // typed whole: without what makes no other name, a legal form, a title
-			$q = Firms::hasForm($q) ? (Firms::name($q) ?: $q) : (Names::person($q) !== '' ? Names::untitled(Slots::core(Names::natural($q))) : Names::typed($q));
+			$q = Firms::hasForm($q) ? Firms::bare($q) : (Names::person($q) !== '' ? Names::untitled(Slots::core(Names::natural($q))) : Names::typed($q));
 		}
 		$want = Alike::words(Alike::norm($q));
 		$form = fn (string $x): bool => preg_match('/^(?:co|' . DocWords::of('forms') . ')$/iu', $x) === 1 || DocWords::has('joins', $x);

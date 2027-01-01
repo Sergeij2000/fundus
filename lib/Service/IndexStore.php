@@ -2088,8 +2088,8 @@ class IndexStore {
 	 */
 	public function classIds(array $types, string $sender, int $limit): array {
 		if ($sender !== '') {
-			$want = DocTypes::sameName($sender, true);
-			$names = $want === '' ? [] : $this->sendersLike(fn (string $s) => str_contains(Names::said($s), $want));
+			$fits = DocTypes::fits($sender, true);
+			$names = $fits === null ? [] : $this->sendersLike($fits);
 			$out = [];
 			foreach (array_chunk($names, 500) as $some) {
 				$out += $this->classIdsOf($types, $some, $limit);
@@ -2365,7 +2365,9 @@ class IndexStore {
 	/**
 	 * Type and sender for the entries read before 1.2.6.37 (and anew when DocTypes::RULE changes), from
 	 * the stored texts, in steps of 300 – no file read again. Manual rows stay. Papers first, the newest before the others (1.3.6.58, Jo: after an update his papers
-	 * stood where they were for hours, behind hundreds of thousands of pictures): 'class_at' is "pass:the last file id", pass 0 papers, 1 all else.
+	 * stood where they were for hours, behind hundreds of thousands of pictures): 'class_on' is "pass:the last file id" (PASSES).
+	 * PASSES: 0 mails that lie in the filing, for they are of a kind (invoices, orders; 1.3.6.82 – they waited behind all papers, and after every update again),
+	 * 1 papers, 2 all else. Until 1.3.6.81 it was 'class_at', counted otherwise: not to be read any more.
 	 * @return int|null entries done; null = all are done
 	 */
 	public function fillClasses(float $deadline): ?int {
@@ -2376,6 +2378,7 @@ class IndexStore {
 		if ($this->config->getAppValue('fundus', 'class_rule', '') !== self::classRule()) {
 			$this->config->deleteAppValue('fundus', 'class_last');
 			$this->config->deleteAppValue('fundus', 'class_at');
+			$this->config->deleteAppValue('fundus', 'class_on');
 			$this->config->deleteAppValue('fundus', 'class_done');
 			$this->config->setAppValue('fundus', 'class_rule', self::classRule());
 		}
@@ -2391,9 +2394,9 @@ class IndexStore {
 			$r = $qb->executeQuery();
 			$rows = $r->fetchAll();
 			$r->closeCursor();
-			if ($rows === [] && $pass === 0) {
-				[$pass, $last] = [1, PHP_INT_MAX];
-				$this->config->setAppValue('fundus', 'class_at', $pass . ':' . $last);
+			if ($rows === [] && $pass < 2) {
+				[$pass, $last] = [$pass + 1, PHP_INT_MAX];
+				$this->config->setAppValue('fundus', 'class_on', $pass . ':' . $last);
 				continue;
 			}
 			if ($rows === []) {
@@ -2431,23 +2434,24 @@ class IndexStore {
 			}
 			$this->touched(array_values($moved));
 			$done += count($rows);
-			$this->config->setAppValue('fundus', 'class_at', $pass . ':' . $last);
+			$this->config->setAppValue('fundus', 'class_on', $pass . ':' . $last);
 		}
 		return $done;
 	}
 
 	/** @return array{0:int,1:int} the pass and the last entry done in it */
 	private function classAt(): array {
-		$at = explode(':', $this->config->getAppValue('fundus', 'class_at', ''));
+		$at = explode(':', $this->config->getAppValue('fundus', 'class_on', ''));
 		return count($at) === 2 ? [(int)$at[0], (int)$at[1]] : [0, PHP_INT_MAX];
 	}
 
-	/** What a pass still has before it: papers, or all else. */
+	/** What a pass still has before it (PASSES in fillClasses()). */
 	private function inClassPass(IQueryBuilder $qb, int $pass, int $last): \OCP\DB\QueryBuilder\ICompositeExpression {
 		$x = $qb->expr();
 		return $x->andX($x->lt('file_id', $qb->createNamedParameter($last, IQueryBuilder::PARAM_INT)),
 			$x->gt('file_id', $qb->createNamedParameter((int)$this->config->getAppValue('fundus', 'class_last', '-1'), IQueryBuilder::PARAM_INT)),   // done by a version before, which went upwards
-			Papers::where($qb, $pass !== 0));
+			$pass === 0 ? $x->andX($x->eq('kind', $qb->createNamedParameter(MailService::KIND)),
+				$x->in('file_id', $qb->createFunction("(SELECT file_id FROM *PREFIX*fundus_class WHERE doctype <> '')"))) : Papers::where($qb, $pass === 2));
 	}
 
 	/** The word printed before the recipient of this entry, as it stands there (PaperRoles::wordOf()); '' when none told him. */
@@ -2566,7 +2570,7 @@ class IndexStore {
 		[$pass, $last] = $this->classAt();
 		$qb = $this->db->getQueryBuilder();
 		$qb->select($qb->func()->count('*', 'cnt'))->from('fundus_docs')
-			->where($pass === 0 ? $qb->expr()->orX($this->inClassPass($qb, 0, $last), $this->inClassPass($qb, 1, PHP_INT_MAX)) : $this->inClassPass($qb, 1, $last));
+			->where($pass === 2 ? $this->inClassPass($qb, 2, $last) : $qb->expr()->orX($this->inClassPass($qb, 1, $pass === 1 ? $last : PHP_INT_MAX), $this->inClassPass($qb, 2, PHP_INT_MAX)));
 		if ($owner !== null) {
 			$qb->andWhere($qb->expr()->eq('owner', $qb->createNamedParameter($owner)));
 		}
@@ -3076,7 +3080,7 @@ class IndexStore {
 		$r = $qb->executeQuery();
 		$known = [];   // the same senders again and again
 		while (($row = $r->fetch()) !== false) {
-			$note = (string)($row['note'] ?? '');
+			$note = Firms::ofLine((string)($row['note'] ?? ''));   // as BinderService::senderLine() has it
 			if ($note !== '' && ($known[$note] ??= $fits($note))) {
 				$out[(int)$row['file_id']] = true;
 			}

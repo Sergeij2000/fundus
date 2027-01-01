@@ -98,7 +98,7 @@ final class Slots {
 	/** A company as senders are written (Firms): "Sample Management GmbH" → "Sample Management".
 	 *  @param bool $only only of what has such a form, else '' */
 	public static function firm(string $n, bool $only = true): string {
-		return !Firms::hasForm($n) || self::isDoctor($n) ? ($only ? '' : $n) : (Firms::name($n) ?: $n);
+		return !Firms::hasForm($n) || self::isDoctor($n) ? ($only ? '' : $n) : Firms::bare($n);
 	}
 
 	/** The ways a name of a level may stand on a paper, as core() writes them, the usual one first; persons: Names. @return list<string> */
@@ -116,6 +116,14 @@ final class Slots {
 	/** What a tab with this name is known by: "Muster, Max" and "Max Muster" are one (Names, rule 2). */
 	public static function nameKey(string $n): string {
 		return trim(Alike::norm(Names::natural(Names::tame($n))));
+	}
+
+	/**
+	 * What a tab that made itself from a sender is known by – THE ONE DOOR (1.3.6.82; written out at six places before). Not nameKey(): the numbers of these tabs and
+	 * the names given to them are kept under it since 1.3.6.14, signs and all.
+	 */
+	public static function tabKey(string $n): string {
+		return mb_strtolower(Names::natural($n), 'UTF-8');
 	}
 
 	/** A name of a level as it is shown (Names, rule 1). */
@@ -305,7 +313,7 @@ final class Slots {
 		if ($v === '') {
 			return $kind === 'name' && trim($sender) === '' ? self::known($slot, self::letterhead($raw, (string)($paper['to'] ?? '')), false) : null;
 		}
-		$key = in_array($slot['how'], ['label', 'plate', 'account'], true) ? self::numberKey($v) : mb_strtolower(Names::natural($v), 'UTF-8');
+		$key = in_array($slot['how'], ['label', 'plate', 'account'], true) ? self::numberKey($v) : self::tabKey($v);
 		if ($kind === 'name' && ($as = self::entryOf($slot, $v)) !== null) {
 			return $as;
 		}

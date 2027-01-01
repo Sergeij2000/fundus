@@ -533,10 +533,9 @@ final class PaperRoles {
 	 */
 	private static function byAddress(array $head, array $lines, ?array $field): string {
 		$web = [];
-		preg_match_all('/(?:www\.|@|https?:\/\/)(?:[a-z0-9-]+\.)*?([a-z0-9-]{3,})\.(?:co\.|com\.)?[a-z]{2,20}(?![a-z0-9-])/i', self::text($head) . "\n" . self::text(array_filter($lines, fn ($l) => $l[1] > 250)), $m);
-		foreach ($m[1] as $d) {
-			if (!DocWords::has('nomail', strtolower($d))) {
-				$web[strtr(strtolower($d), ['-' => '', 'ae' => 'a', 'oe' => 'o', 'ue' => 'u', 'ss' => 's'])] = true;
+		foreach (Firms::webs(self::text($head) . "\n" . self::text(array_filter($lines, fn ($l) => $l[1] > 250))) as [$d]) {
+			if (strlen($d) > 2) {
+				$web[strtr($d, ['-' => '', 'ae' => 'a', 'oe' => 'o', 'ue' => 'u', 'ss' => 's'])] = true;
 			}
 		}
 		$bare = fn (string $s): string => strtr(mb_strtolower($s, 'UTF-8'), ['ä' => 'a', 'ö' => 'o', 'ü' => 'u', 'ß' => 's', 'ae' => 'a', 'oe' => 'o', 'ue' => 'u', 'ss' => 's', '-' => '', '&' => '', '.' => '']);

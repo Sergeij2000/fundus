@@ -3,6 +3,13 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.82 — 2027-01-01
+**Mails of a department are filed under the company**
+- A mail from "Accounting - Sample Ltd" lay under "Accounting" although its sender was recognised as "Sample": the filing looked at the raw name of the mail as well, and a name entered before, or a mail once put there by hand, won. It goes by the recognised sender now, everywhere.
+- After an update mails in the filing are recognised first, before all papers.
+- Addresses like "sample.co.uk" are read as "sample" everywhere, not only in mails.
+- Under the hood: names, addresses and senders are each worked out at one place only; a test finds a second one.
+
 ## 1.3.6.81 — 2027-01-01
 **Senders of mails**
 - The web address a mail comes from says which company it is, the name only how it is written. "Sample Booking", "Sample Travel ID" and "Anna from Sample" are one sender now, as is "Sample.com".

@@ -51,6 +51,23 @@ final class Firms {
 		return self::kept('name', $n, fn () => self::read(self::part($n)));
 	}
 
+	/** A company without its legal form, all else as it is written – THE ONE DOOR (1.3.6.82; written out at six places before): "Sample Ltd" is "Sample", "Town Hall" stays. */
+	public static function bare(string $n): string {
+		return self::hasForm($n) ? (self::name($n) ?: $n) : $n;
+	}
+
+	/**
+	 * THE COMPANIES WEB AND MAIL ADDRESSES IN A TEXT STAND FOR – THE ONE DOOR (1.3.6.82). Five places read them by five patterns, and only one knew that
+	 * "sample.co.uk" is "sample". Mail providers are left out ('nomail'). @param bool $mail only behind an @ @param bool $known only with an ending of the list
+	 * ('domains'), for texts read from a scan @return list<array{0:string,1:string}> name ("sample") and address ("sample.co.uk"), small, in the order of the text
+	 */
+	public static function webs(string $text, bool $mail = false, bool $known = false): array {
+		preg_match_all('/(?:' . ($mail ? '@' : 'www\.|@|https?:\/\/') . ')(?:[a-z0-9-]+\.)*?(([a-z0-9-]{2,})\.(?:(?:co|com|go|gov|ac|or|org|net|edu)\.(?=[a-z]{2}(?![a-z0-9-])))?(?:'
+			. ($known ? DocWords::of('domains') : '[a-z]{2,20}') . '))(?![a-z0-9-]|\.[a-z0-9])/i', $text, $m, PREG_SET_ORDER);
+		$out = array_map(fn ($x) => [strtolower($x[2]), strtolower($x[1])], $m);
+		return array_values(array_filter($out, fn ($x) => !DocWords::has('nomail', $x[0])));
+	}
+
 	/** Worked out once per name: asked for every document, of far fewer names. */
 	private static function kept(string $what, string $n, callable $do): string {
 		static $kept = [];
@@ -73,6 +90,29 @@ final class Firms {
 		$words = preg_split('/[\s,.;&+\/]+/u', mb_strtolower($p, 'UTF-8'), -1, PREG_SPLIT_NO_EMPTY) ?: [];
 		$is = array_filter($words, fn ($w) => DocWords::has('department', $w));
 		return $is !== [] && array_filter($words, fn ($w) => !DocWords::has('department', $w) && !DocWords::has('firmsmall', $w) && !DocWords::has('joins', $w) && !DocWords::has('nofirm', $w) && !DocWords::has('before', $w) && !DocWords::has('short', $w)) === [];
+	}
+
+	/**
+	 * Rule 11: a mail's own name as the filing may look into it beside the recognised sender: without departments. "Accounting - Sample Ltd" was recognised as
+	 * "Sample", and lay under "Accounting" all the same as soon as that name had been entered once: the first word of the raw line won (1.3.6.82, Jo).
+	 */
+	public static function ofLine(string $line): string {
+		return self::kept('line', $line, function () use ($line): string {
+			$all = self::parts($line);
+			$out = [];
+			foreach ($all ?: [trim($line)] as $p) {
+				$w = preg_split('/\s+/u', $p, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+				while ($w !== [] && self::isDepartment($w[0])) {
+					array_shift($w);
+				}
+				while ($w !== [] && self::isDepartment((string)end($w))) {
+					array_pop($w);
+				}
+				$out[] = trim(implode(' ', $w), ' ,');
+			}
+			$out = array_filter($out, fn ($x) => $x !== '');
+			return implode(' ', $out) === implode(' ', $all ?: [trim($line)]) ? $line : implode(' - ', $out);
+		});
 	}
 
 	/** Rule 9: the part that is the company. Without a department in front all stays as it is, a slogan behind a dash is cut by read(). */

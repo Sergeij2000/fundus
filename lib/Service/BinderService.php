@@ -917,7 +917,16 @@ class BinderService {
 	}
 
 	/**
-	 * The entries looked at: file id => [path, sender, note (a mail's sender), doctype, kind, mime].
+	 * WHOM AN ENTRY IS FROM, FOR THE FILING – THE ONE DOOR (1.3.6.82, Jo: "nur eine Tür"). First the sender recognised, below it the rest of what a mail calls
+	 * itself, without departments (Firms, rule 11): a rule may go by "Anna" of "Anna from Sample" or by an address. Eight places put this together by
+	 * themselves, with the raw name in it: "Accounting - Sample Ltd" was recognised as "Sample" and lay under "Accounting". The raw name leaves here no more.
+	 */
+	private static function senderLine(string $sender, string $raw): string {
+		return trim($sender . "\n" . Firms::ofLine($raw));
+	}
+
+	/**
+	 * The entries looked at: file id => [path, sender, line (senderLine()), doctype, kind, mime].
 	 * For a list page: those entries; for counts, the inbox and "ablage:": all the user's documents and mails.
 	 * $part: of all of them only the numbers from [0] to [1] (1.3.5.5, wholeInParts()).
 	 */
@@ -971,7 +980,7 @@ class BinderService {
 			if (isset($right[$c[1]]) && !((int)($c[4] ?? 0) & IndexStore::HAND_SENDER)) {
 				$c[1] = $right[$c[1]][0];   // Misread, rule 5: from here on everybody sees the right one
 			}
-			$out[(int)$f] = ['path' => (string)($paths[$f] ?? $d['path'] ?? ''), 'sender' => (string)$c[1], 'note' => (string)($d['note'] ?? ''),
+			$out[(int)$f] = ['path' => (string)($paths[$f] ?? $d['path'] ?? ''), 'sender' => (string)$c[1], 'line' => self::senderLine((string)$c[1], (string)($d['note'] ?? '')),
 				'doctype' => (string)$c[0], 'kind' => (string)($d['kind'] ?? ''), 'mime' => (string)($d['mimetype'] ?? ''),
 				'owner' => (string)($d['owner'] ?? $uid), 'image' => self::isPicture((string)($d['mimetype'] ?? ''), (string)($d['path'] ?? '')), 'clip' => (string)($d['kind'] ?? '') === 'clip' || isset($pages[(int)$f]),
 				'mtime' => (int)($d['mtime'] ?? 0)];
@@ -1189,8 +1198,8 @@ class BinderService {
 			$p = mb_strtolower((string)$d['path'], 'UTF-8');
 			$i = strrpos($p, '/');
 			$dirs[$i === false || $i === 0 ? '/' : substr($p, 0, $i)][] = $f;
-			if ($senders && $d['sender'] . $d['note'] !== '') {
-				$who[$f] = DocTypes::sameName($d['sender'] . "\n" . $d['note']);
+			if ($senders && $d['line'] !== '') {
+				$who[$f] = DocTypes::sameName($d['line']);
 			}
 		}
 		return ['dirs' => $dirs, 'who' => $who];
@@ -1288,7 +1297,7 @@ class BinderService {
 							continue 2;
 						}
 					}
-					$who = DocTypes::sameName($d['sender'] . "\n" . $d['note']);
+					$who = DocTypes::sameName($d['line']);
 					foreach ($senders as $x) {
 						if (str_contains($who, $x)) {
 							$set[$f] = true;
@@ -3195,7 +3204,7 @@ class BinderService {
 			$r = $qb->executeQuery();
 			while ($row = $r->fetch()) {
 				$f = (int)$row['file_id'];
-				if ($q !== '' && !str_contains(mb_strtolower($row['path'] . "\n" . $u[$f]['sender'] . "\n" . $u[$f]['note'], 'UTF-8'), $q)) {
+				if ($q !== '' && !str_contains(mb_strtolower($row['path'] . "\n" . $u[$f]['line'], 'UTF-8'), $q)) {
 					continue;
 				}
 				// a photo's own path and type: $u knows only its folder (lean())
@@ -3219,7 +3228,7 @@ class BinderService {
 			}
 			$name = basename($d['path']);
 			$items[] = ['id' => $f, 'name' => $d['kind'] === MailService::KIND ? (($mt[$f][1] ?? '') ?: $name) : $name, 'path' => $d['path'],
-				'type' => $type, 'sender' => $d['sender'] !== '' ? $d['sender'] : $d['note'], 'mtime' => $mt[$f][0] ?? 0, 'image' => $d['image'],
+				'type' => $type, 'sender' => $d['sender'] !== '' ? $d['sender'] : $d['line'], 'mtime' => $mt[$f][0] ?? 0, 'image' => $d['image'],
 				'video' => str_starts_with($d['mime'], 'video/')];
 		}
 		return ['total' => count($ids), 'items' => $items];

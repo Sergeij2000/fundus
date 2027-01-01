@@ -375,7 +375,7 @@ trait BinderBranches {
 		$out = [];
 		foreach ($rows as $f => $r) {
 			$this->ymOf[$f] = $r['ym'];
-			$out[$f] = ['path' => ($paths[$r['dir']] ?? '') . '/-', 'sender' => '', 'note' => '', 'doctype' => '', 'kind' => '', 'mime' => '', 'owner' => $uid,
+			$out[$f] = ['path' => ($paths[$r['dir']] ?? '') . '/-', 'sender' => '', 'line' => '', 'doctype' => '', 'kind' => '', 'mime' => '', 'owner' => $uid,
 				'image' => $r['what'] === DirTree::PICTURE, 'clip' => $r['what'] === DirTree::CLIP, 'mtime' => 0, 'only' => $r['what'] === DirTree::OTHER];
 		}
 		return $this->withoutClosed($uid, $out);
@@ -423,11 +423,11 @@ trait BinderBranches {
 			foreach ($u as $f => $d) {
 				if ($d['image'] && !$d['only']) {
 					$dir = DirTree::dirOf($d['path']);
-					$out[$f] = $rows[$dir] ??= ['path' => $dir . '/-', 'sender' => '', 'note' => '', 'doctype' => '', 'kind' => '', 'mime' => 'image/-', 'owner' => $uid,
+					$out[$f] = $rows[$dir] ??= ['path' => $dir . '/-', 'sender' => '', 'line' => '', 'doctype' => '', 'kind' => '', 'mime' => 'image/-', 'owner' => $uid,
 						'image' => true, 'clip' => false, 'mtime' => 0, 'only' => false] + (isset($d['closed']) ? ['closed' => $d['closed']] : []);
 					continue;
 				}
-				foreach (['sender', 'note', 'doctype', 'kind', 'mime', 'owner'] as $k) {
+				foreach (['sender', 'line', 'doctype', 'kind', 'mime', 'owner'] as $k) {
 					$d[$k] = $text[$d[$k]] ??= $d[$k];
 				}
 				$out[$f] = $d;
@@ -444,7 +444,7 @@ trait BinderBranches {
 			foreach (array_chunk(array_keys($paths), 5000) as $chunk) {
 				$never = $this->withoutClosed($uid, array_map(fn ($p) => ['path' => $p . '/-'], $tree->pathsOf($chunk)), false);
 				foreach ($never as $dir => $p) {
-					$row = $rows[DirTree::dirOf($p['path'])] ??= ['path' => $p['path'], 'sender' => '', 'note' => '', 'doctype' => '', 'kind' => '', 'mime' => 'image/-', 'owner' => $uid,
+					$row = $rows[DirTree::dirOf($p['path'])] ??= ['path' => $p['path'], 'sender' => '', 'line' => '', 'doctype' => '', 'kind' => '', 'mime' => 'image/-', 'owner' => $uid,
 						'image' => true, 'clip' => false, 'mtime' => 0, 'only' => false] + (isset($p['closed']) ? ['closed' => $p['closed']] : []);
 					foreach ($paths[$dir] as $f) {
 						$out[$f] ??= $row;

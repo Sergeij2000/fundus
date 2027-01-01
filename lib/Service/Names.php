@@ -288,7 +288,7 @@ final class Names {
 		if (count($kept[$mark] ?? []) > 20000) {
 			$kept = [];
 		}
-		return $kept[$mark][$n] ??= Slots::isDoctor($n) || self::person($n) !== '' ? '+' . self::untitled(Slots::core(self::natural($n))) : Firms::key(Firms::hasForm($n) ? (Firms::name($n) ?: $n) : $n);
+		return $kept[$mark][$n] ??= Slots::isDoctor($n) || self::person($n) !== '' ? '+' . self::untitled(Slots::core(self::natural($n))) : Firms::key(Firms::bare($n));
 	}
 
 	/** The sender lines of an entry, to look for a name in (same()), and rule 5. */

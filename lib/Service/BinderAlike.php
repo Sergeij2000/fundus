@@ -100,8 +100,8 @@ trait BinderAlike {
 			} elseif ($k === 'type') {
 				$cut(array_filter($u, fn ($d) => $d['doctype'] === $v));
 			} elseif ($k === 'sender') {
-				$want = DocTypes::sameName($v);
-				$cut(array_filter($set === null ? $u : array_intersect_key($u, $set), fn ($d) => $want !== '' && str_contains(Names::said($d['sender'], $d['note']), $want)));
+				$fits = DocTypes::fits($v);
+				$cut(array_filter($set === null ? $u : array_intersect_key($u, $set), fn ($d) => $fits !== null && $fits($d['line'])));
 			} else {
 				$text[] = $v;
 				foreach (Alike::handles($v) as $h) {
@@ -216,8 +216,8 @@ trait BinderAlike {
 				$cut(self::unpackPart($this->packWord($v), 0, PHP_INT_MAX - 1));
 			} elseif ($k === 'type') {
 				$cut($this->store->ofTypes([$v]));
-			} elseif (($want = DocTypes::sameName($v)) !== '') {
-				$cut($this->store->sentBy(fn (string $s) => str_contains(Names::said($s), $want), $uid));
+			} elseif (($fits = DocTypes::fits($v)) !== null) {
+				$cut($this->store->sentBy($fits, $uid));
 			}
 		}
 		return $set ?? [];
@@ -247,7 +247,7 @@ trait BinderAlike {
 		$marks = [];
 		if (trim($d['sender']) !== '') {
 			$marks[] = ['sender', trim($d['sender'])];
-		} elseif ($d['note'] !== '' && preg_match('/([\w.%+-]+@[\w.-]+\.[a-z]{2,})/iu', $d['note'], $m)) {
+		} elseif ($d['line'] !== '' && preg_match('/([\w.%+-]+@[\w.-]+\.[a-z]{2,})/iu', $d['line'], $m)) {
 			$marks[] = ['sender', $m[1]];
 		}
 		$said = false;   // a name on the way says what kind of paper it is or whose

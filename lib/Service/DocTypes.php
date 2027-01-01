@@ -323,11 +323,8 @@ class DocTypes {
 	public static function mailSender(string $from, string $text): string {
 		$from = trim($from);
 		// its own address stands below its text, before what its attachments say (MailService) – not any address out of a signature or an invoice
-		$own = explode(MailService::ATT_MARK, $text)[0];
-		$n = preg_match_all('/^From: .*$/m', $own, $l);
-		$where = str_contains($from, '@') ? $from : ($n ? (string)end($l[0]) : mb_substr($text, -2000, null, 'UTF-8'));
-		$d = preg_match('/@([a-z0-9-]+\.)*?([a-z0-9-]+)\.(?:(?:co|com|go|gov|ac|or|org|net|edu)\.(?=[a-z]{2}(?![a-z0-9.-])))?[a-z]{2,}(?![a-z0-9.-])/i', $where, $m) ? strtolower($m[2]) : '';
-		$d = DocWords::has('nomail', $d) ? '' : $d;
+		$where = str_contains($from, '@') ? $from : (MailText::ends($text)[0] ?: mb_substr($text, -2000, null, 'UTF-8'));
+		$d = Firms::webs($where, true)[0][0] ?? '';
 		if ($from !== '' && !str_contains($from, '@') && ($s = Firms::ofMail($from, $d)) !== '') {
 			return $s;
 		}
@@ -360,20 +357,15 @@ class DocTypes {
 		if (Names::person($n) !== '') {
 			return Names::listed($n);
 		}
-		return !Slots::isDoctor($n) && Firms::hasForm($n) ? (Firms::name($n) ?: $n) : Firms::tidy($n);   // "Praxis Dr. med. Beispiel", "Stadtwerke Musterstadt": whole
+		return !Slots::isDoctor($n) && Firms::hasForm($n) ? Firms::bare($n) : Firms::tidy($n);   // "Praxis Dr. med. Beispiel", "Stadtwerke Musterstadt": whole
 	}
 
 	/** A company by its legal form or a web address in this text. Its text is chosen by the caller: the head of a document, or letterhead and foot (PaperRoles). */
 	public static function company(string $head): string {
 		$names = array_filter(Firms::inText($head), fn ($n) => SenderName::ok((string)$n), ARRAY_FILTER_USE_KEY);
 		$domains = [];
-		if (preg_match_all('/(?:www\.|@|https?:\/\/)([a-z0-9-]+\.)*?([a-z0-9-]{2,})\.(?:' . DocWords::of('domains') . ')\b/i', $head, $md)) {
-			foreach ($md[2] as $d) {
-				$d = strtolower($d);
-				if (!DocWords::has('nomail', $d)) {
-					$domains[$d] = ($domains[$d] ?? 0) + 1;
-				}
-			}
+		foreach (Firms::webs($head, false, true) as [$d]) {
+			$domains[$d] = ($domains[$d] ?? 0) + 1;
 		}
 		// a company whose name the domain carries ("Apple Distribution International Ltd." and apple.com)
 		foreach (array_keys($domains) as $d) {
@@ -425,5 +417,14 @@ class DocTypes {
 		// a name looked for: senders are kept without their legal form (Firms). One word alone keeps it, else "Sample Ltd" would mean everybody called Sample – unless $asked in the search
 		$firm = Firms::recipient($s);
 		return Names::same($firm !== '' && ($asked || str_contains($firm, ' ')) ? $firm : $s);
+	}
+
+	/**
+	 * Is the sender asked for in this line – THE ONE DOOR for it (1.3.6.82): "von:" alone and with further words, marks of a pattern. Four places asked, one of them
+	 * otherwise. Returns the question, to be put to many lines. @param bool $asked typed in the search @return ?callable(string):bool null: nothing asked for
+	 */
+	public static function fits(string $name, bool $asked = false): ?callable {
+		$want = self::sameName($name, $asked);
+		return $want === '' ? null : fn (string $line): bool => str_contains(Names::said(...explode("\n", $line)), $want);
 	}
 }

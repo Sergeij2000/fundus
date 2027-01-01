@@ -158,11 +158,8 @@ class Misread {
 		foreach ($m[1] as $x) {
 			$out['tax:' . preg_replace('/[^A-Z\d]/', '', $x)] = true;
 		}
-		preg_match_all('/(?:www\.|@|https?:\/\/)(?:[a-z0-9-]+\.)*?([a-z0-9-]{2,}\.(?:' . DocWords::of('domains') . '))(?![a-z0-9-])/i', $text, $m);
-		foreach ($m[1] as $x) {
-			if (!DocWords::has('nomail', strtolower(explode('.', $x)[0]))) {
-				$out['web:' . strtolower($x)] = true;
-			}
+		foreach (Firms::webs($text, false, true) as [, $x]) {
+			$out['web:' . $x] = true;
 		}
 		return $out;
 	}

@@ -28,11 +28,8 @@ final class SenderMarks {
 	/** @return list<string> */
 	public static function of(string $text): array {
 		$m = Misread::marks($text);
-		preg_match_all('/(?:www\.|@)(?:[a-z0-9-]+\.)*?([a-z0-9-]{2,}\.[a-z]{2,20})(?![a-z0-9.-])/i', $text, $w);
-		foreach ($w[1] as $x) {
-			if (!DocWords::has('nomail', strtolower(explode('.', $x)[0]))) {
-				$m['web:' . strtolower($x)] = true;
-			}
+		foreach (Firms::webs($text) as [, $x]) {
+			$m['web:' . $x] = true;
 		}
 		return array_map('strval', array_keys($m));
 	}

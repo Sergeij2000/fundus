@@ -227,20 +227,29 @@ final class MailText {
 	}
 
 	/**
+	 * Whom a mail is from and to, as its entry in the index ends (MailService: below the text, before what its attachments say) – THE ONE DOOR (1.3.6.82).
+	 * The last such lines: a mail passed on has others in its text. @return array{0:string,1:string}
+	 */
+	public static function ends(string $text): array {
+		$own = explode(MailService::ATT_MARK, $text, 2)[0];
+		return preg_match_all('/^From: ([^\n]*)(?:\nTo: ([^\n]*))?/m', $own, $m) ? [trim((string)end($m[1])), trim((string)end($m[2]))] : ['', ''];
+	}
+
+	/**
 	 * Rule 6 (1.3.6.71, Jo: an article sent to himself "is quite clearly a clip"): the mail begins with a web address and went from somebody to himself – another
 	 * mailbox of his, or the same family name. Such a mail lies with the clips, has no kind of its own, and no binder's words take it. Not by the address alone:
 	 * bills and newsletters begin with a link, too. @param string $text as the index holds it, the addresses at its end
 	 */
 	public static function isPage(string $text): bool {
-		if (self::addressOf($text) === '' || !preg_match_all('/(?:^|\n)From: ([^\n]+)\nTo: ([^\n]+)/', explode(MailService::ATT_MARK, $text, 2)[0], $m)) {
+		[$from, $to] = self::ends($text);
+		if ($from === '' || $to === '' || self::addressOf($text) === '') {
 			return false;
 		}
 		$words = function (string $line): array {
 			$s = preg_replace('/@[^\s>,;]*/u', ' ', $line) ?? $line;   // the mail service says nothing: half the world is at the same
 			return array_filter(preg_split('/[^\p{L}]+/u', mb_strtolower($s, 'UTF-8')) ?: [], fn ($w) => mb_strlen($w, 'UTF-8') > 2 && !in_array($w, ['info', 'mail', 'the', 'und', 'and', 'von'], true));
 		};
-		$last = count($m[1]) - 1;
-		return array_intersect($words($m[1][$last]), $words($m[2][$last])) !== [];
+		return array_intersect($words($from), $words($to)) !== [];
 	}
 
 	/** A line without what Markdown adds, to be compared. */
