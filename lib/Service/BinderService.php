@@ -2973,7 +2973,7 @@ class BinderService {
 			if (!self::senderLike($s, $mine) || in_array((string)($u[$f]['doctype'] ?? ''), ['', 'manual', 'flight'], true)) {
 				continue;
 			}
-			$k = mb_strtolower($s, 'UTF-8');
+			$k = Names::one($s);
 			$count[$k] = ($count[$k] ?? 0) + 1;
 			$name[$k] ??= $s;
 		}

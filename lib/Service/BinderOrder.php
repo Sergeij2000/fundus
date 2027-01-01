@@ -213,6 +213,9 @@ trait BinderOrder {
 
 	/** A name of a level as it is shown: persons under their family name (Names, rule 1), words as they are. */
 	private function shownAt(string $uid, string $k, string $n): string {
+		if ($k === 'person' && !str_contains($n, ',') && ($firm = Firms::recipientKey($n)) !== '' && $this->firmTo($uid, $firm) !== null) {
+			return trim($n);   // a company that gets papers, written without its "Ltd": no person to be turned round
+		}
 		return Slots::shown($this->kindOf($this->slotStore($uid), $k) === 'name' && Slots::own($k) ? 'sender' : $k, $n);
 	}
 
@@ -385,7 +388,7 @@ trait BinderOrder {
 			return null;
 		}
 		return ['id' => $k, 'how' => self::howOf($s, $k), 'label' => (string)($s['own'][$k]['label'] ?? ''),
-			'vals' => $this->oneEach($uid, $k, $s['vals'][$k] ?? [])] + ($k === 'bank' ? ['banks' => $s['banks']] : []) + ($k === 'kind' ? ['types' => array_column($this->types(), 'name')] : []);
+			'vals' => $vals = $this->oneEach($uid, $k, $s['vals'][$k] ?? []), 'at' => Slots::index($vals)] + ($k === 'bank' ? ['banks' => $s['banks']] : []) + ($k === 'kind' ? ['types' => array_column($this->types(), 'name')] : []);
 	}
 
 	/**
@@ -440,7 +443,7 @@ trait BinderOrder {
 						if ($said === null && in_array($def['how'], ['sender', 'doctor'], true) && !$this->isTold($uid, $k, $v[0])) {
 							$v = $this->oneSpelling($uid, $v, $s['names'][$k] ?? []);
 						}
-						if ($k === 'person' && $said === null && !$this->isTold($uid, $k, $v[0])) {
+						if ($k === 'person' && !is_string($said) && !$this->isTold($uid, $k, $v[0])) {
 							$v = $this->onePerson($uid, $v, $s['names'][$k] ?? []);
 						}
 						if ($k !== 'person' || is_string($said)) {   // a recipient read on the paper is written as it should be already (Slots::person())
@@ -506,7 +509,7 @@ trait BinderOrder {
 	 */
 	private function oneSpelling(string $uid, array $v, array $names): array {
 		$this->spelled[$uid] ??= self::spellings($uid === '' ? [] : array_map('strval', array_keys(\OCP\Server::get(NameList::class)->of($uid)['from'])));
-		[$n, $keys] = $this->spelled[$uid][self::spellingKey($v[1])] ?? ['', []];
+		[$n, $keys] = $this->spelled[$uid][Names::one($v[1])] ?? ['', []];
 		foreach ($keys as $key) {
 			if (isset($names[$key])) {
 				return [$key, $n];
@@ -515,19 +518,13 @@ trait BinderOrder {
 		return $n === '' || $n === $v[1] ? $v : [mb_strtolower(Names::natural($n), 'UTF-8'), $n];
 	}
 
-	/** "Praxis Dr. med. Meise" and "Dr. Meise" are one (DocWords, 'around'), and a person with and without "Dr." (Names, rule 9). */
-	private static function spellingKey(string $n): string {
-		return Slots::isDoctor($n) || Names::person($n) !== '' ? '+' . Names::untitled(Slots::core(Names::natural($n)))
-			: Firms::key($n);
-	}
-
 	/** @param list<string> $from all senders @return array<string,array{0:string,1:list<string>}> as $spelled */
 	private static function spellings(array $from): array {
 		$out = [];
 		// of a doctor or a person the fullest name
-		$rank = fn (string $n): array => [preg_match('/\p{Ll}/u', $n), substr_count($n, '-'), preg_match_all('/(?<!\p{L})\p{Lu}/u', $n), Slots::isDoctor($n) ? mb_strlen($n, 'UTF-8') : 0];
+		$rank = fn (string $n): array => [...Firms::rank($n), Slots::isDoctor($n) ? mb_strlen($n, 'UTF-8') : 0];
 		foreach ($from as $n) {
-			$k = self::spellingKey($n);
+			$k = Names::one($n);
 			if (!isset($out[$k]) || ($rank($n) <=> $rank($out[$k][0]) ?: strcmp($out[$k][0], $n)) > 0) {
 				$out[$k][0] = $n;
 			}
@@ -545,7 +542,48 @@ trait BinderOrder {
 				return [$key, $all[1]];
 			}
 		}
-		return $all === null ? $v : [$all[0], $all[1]];
+		if ($all !== null) {
+			return [$all[0], $all[1]];
+		}
+		// a company: all its spellings, without the legal form (Firms, rule 8)
+		$k = Firms::recipientKey((string)$v[1]);
+		[$name, $keys] = $k === '' ? ['', []] : ($this->firmTo($uid, $k) ?? [Firms::recipient((string)$v[1]), []]);
+		if ($name === '') {
+			return $v;
+		}
+		foreach ([(string)$v[0], ...$keys] as $key) {
+			if (isset($names[$key])) {
+				return [$key, $name];
+			}
+		}
+		return [Slots::nameKey($name), $name];
+	}
+
+	/** @var array<string,array<string,array{0:string,1:list<string>}>> uid => Firms::recipientKey() => [name, the keys of all its spellings] */
+	private array $firmsTo = [];
+
+	/** The company among the recipients with this Firms::recipientKey(). @return ?array{0:string,1:list<string>} */
+	private function firmTo(string $uid, string $k): ?array {
+		$this->firmsTo[$uid] ??= self::firmsTo($uid === '' ? [] : \OCP\Server::get(NameList::class)->of($uid)['to']);
+		return $this->firmsTo[$uid][$k] ?? null;
+	}
+
+	/** @param array<string,array{0:string,1:int}> $to NameList's recipients @return array<string,array{0:string,1:list<string>}> */
+	private static function firmsTo(array $to): array {
+		$out = $firm = [];
+		foreach ($to as $key => [$n]) {
+			$k = Firms::recipientKey($n);
+			if ($k === '') {
+				continue;
+			}
+			$as = Firms::recipient($n) ?: Firms::tidy($n);
+			if (!isset($out[$k]) || (Firms::rank($as) <=> Firms::rank($out[$k][0]) ?: strcmp($out[$k][0], $as)) > 0) {
+				$out[$k][0] = $as;
+			}
+			$out[$k][1][] = (string)$key;
+			$firm[$k] = ($firm[$k] ?? false) || Firms::recipient($n) !== '';
+		}
+		return array_filter($out, fn ($x, $k) => $firm[$k] || count($x[1]) > 1, ARRAY_FILTER_USE_BOTH);   // a single name without a legal form may be a person's
 	}
 
 	/** @param array<string,array{0:string,1:int}> $to NameList's recipients @return array<string,array{0:string,1:string,2:list<string>}> as $persons, only those with a title somewhere */
@@ -574,7 +612,7 @@ trait BinderOrder {
 		$from = [];
 		[$a, $b] = [self::spellings(array_map('strval', array_keys($old['from']))), self::spellings(array_map('strval', array_keys($new['from'])))];
 		foreach (array_map('strval', array_keys($old['from'])) as $n) {
-			$k = self::spellingKey($n);
+			$k = Names::one($n);
 			if (isset($b[$k]) && $b[$k][0] !== $a[$k][0]) {
 				$from[] = $n;
 			}
@@ -583,6 +621,12 @@ trait BinderOrder {
 		foreach ($b as $p => $x) {
 			if (($a[$p] ?? null) !== $x) {
 				array_push($to, ...$x[2]);
+			}
+		}
+		[$a, $b] = [self::firmsTo($old['to']), self::firmsTo($new['to'])];
+		foreach ($b as $k => $x) {
+			if (isset($a[$k]) && $a[$k][0] !== $x[0]) {
+				array_push($to, ...$x[1]);
 			}
 		}
 		return [$from, $to];
@@ -808,7 +852,7 @@ trait BinderOrder {
 		if ($home) {
 			array_unshift($first, 'person');
 		}
-		if ($u !== null && DocTypes::sameName($u['sender']) !== '' && str_contains(DocTypes::sameName($v), DocTypes::sameName($u['sender']))) {
+		if ($u !== null && DocTypes::sameName($u['sender']) !== '' && str_contains(Names::same($v), Names::same($u['sender']))) {
 			$first[] = 'sender';
 		}
 		$own = array_map('strval', array_keys(array_filter($s['own'], fn ($o) => ($o['how'] ?? 'words') !== 'label')));

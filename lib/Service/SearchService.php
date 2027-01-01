@@ -560,7 +560,7 @@ class SearchService {
 		if ($asked && ($words !== [] || $patterns !== [] || $phrases !== [] || $this->adv !== null)) {
 			// art:/von: with words: only entries of that type / from that sender
 			$cls = $this->store->classesOf(array_keys($scores));
-			$sl = DocTypes::sameName($askSender);
+			$sl = DocTypes::sameName($askSender, true);
 			$scores = array_filter($scores, fn ($id) => isset($cls[$id])
 				&& ($askTypes === [] || in_array($cls[$id][0], $askTypes, true))
 				&& ($sl === '' || str_contains(DocTypes::sameName($cls[$id][1]), $sl)), ARRAY_FILTER_USE_KEY);

@@ -18,6 +18,8 @@ namespace OCA\Fundus\Service;
  *  6. The words all stand in DocWords and can be changed: legal forms, joining words, small words, fillers, what ends a name.
  *  7. WHAT WAS CUT BEFORE. Rules look for their words in the sender and go on. Entries, aliases, tabs renamed, made firm or filled by hand know the short name: once() says
  *     which one a name had. Asked for only when nothing knows the whole name – two companies alike in their first words are two as soon as the reader says so.
+ *  8. RECIPIENTS go by the same rules (1.3.6.70, Jo): one tab for all spellings, without the legal form. What PaperRoles reads and the properties show is the name
+ *     as it is printed. recipient() says whether one is a company for sure; persons and practices are not touched.
  * Test: tests/server/firms.php
  */
 final class Firms {
@@ -42,15 +44,17 @@ final class Firms {
 
 	/** The name a company is filed by; '' when there is none in it. */
 	public static function name(string $n): string {
+		return self::kept('name', $n, fn () => self::read($n));
+	}
+
+	/** Worked out once per name: asked for every document, of far fewer names. */
+	private static function kept(string $what, string $n, callable $do): string {
 		static $kept = [];
-		$mark = DocWords::mark();
-		if (isset($kept[$mark][$n])) {
-			return $kept[$mark][$n];
+		$at = $what . DocWords::mark();
+		if (count($kept[$at] ?? []) > 20000) {
+			$kept[$at] = [];
 		}
-		if (count($kept[$mark] ?? []) > 20000) {
-			$kept = [];
-		}
-		return $kept[$mark][$n] = self::read($n);
+		return $kept[$at][$n] ??= $do();
 	}
 
 	private static function read(string $n): string {
@@ -148,13 +152,37 @@ final class Firms {
 
 	/** What two spellings of a company have in common: small letters, no signs, no legal form, no "&" or "und". */
 	public static function key(string $n): string {
-		$k = preg_replace('/(?<=\p{L}) (?:' . DocWords::normed('forms') . ')$/u', '', Slots::nameKey($n)) ?? '';   // in capitals the legal form is not seen as one
-		return self::plain(' ' . $k . ' ');
+		return self::kept('key', $n, fn () => self::plain(' ' . (preg_replace('/(?<=\p{L}) (?:' . DocWords::normed('forms') . ')$/u', '', Slots::nameKey($n)) ?? '') . ' '));
 	}
 
 	/** A name as Alike::norm() writes it, without joining words: "sample und sons" → "sample sons". */
 	public static function plain(string $norm): string {
 		return trim(preg_replace('/ (?:' . DocWords::normed('joins') . ')(?= )/u', '', $norm) ?? $norm);
+	}
+
+	/** Rule 8: the name a company among the recipients is filed by; '' when it is none for sure. */
+	public static function recipient(string $n): string {
+		return self::kept('recipient', $n, fn () => self::hasForm($n) && !Slots::isDoctor($n) && Names::person($n) === '' ? self::name($n) : '');
+	}
+
+	/** What all spellings of a recipient's company have in common, also of one without its legal form; '' a person, a practice. */
+	public static function recipientKey(string $n): string {
+		$r = self::recipient($n);
+		return $r !== '' ? self::key($r) : (str_contains($n, ',') || Slots::isDoctor($n) || Names::person($n) !== '' ? '' : self::key(self::tidy($n)));
+	}
+
+	/** Of several spellings the one to be shown: with small letters, hyphens and capitals. */
+	public static function rank(string $n): array {
+		return [preg_match('/\p{Ll}/u', $n), substr_count($n, '-'), preg_match_all('/(?<!\p{L})\p{Lu}/u', $n)];
+	}
+
+	/** Does a company's name in an address go on in the next line? "Sample Estates" / "GmbH & Co. KG", "Hotel „Golden" / "Lion“ GmbH", "Sample &" / "Sons Ltd";
+	 *  a single word above a line with the legal form: "Sailingschool" / "Golden Lion Ltd" */
+	public static function goesOn(string $line, string $next): bool {
+		$last = mb_strtolower((string)preg_replace('/^.* /u', '', $line), 'UTF-8');
+		return preg_match('/^' . self::form($next) . '/u', $next) === 1 || DocWords::has('joins', $last) || DocWords::has('firmsmall', $last)
+			|| (preg_match('/^["“„«»\'‚]?\p{Lu}[\p{L}\-]{3,}$/u', $line) === 1 && !DocWords::has('short', $last) && self::hasForm($next))
+			|| (preg_match_all('/["“”„«»]/u', $line) === 1 && preg_match_all('/["“”„«»]/u', $next) === 1);
 	}
 
 	/**

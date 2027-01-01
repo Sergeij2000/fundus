@@ -2056,14 +2056,48 @@ class IndexStore {
 	 * @return array<int,int> file id → mtime
 	 */
 	public function classIds(array $types, string $sender, int $limit): array {
+		if ($sender !== '') {
+			$want = DocTypes::sameName($sender, true);
+			$names = $want === '' ? [] : $this->sendersLike(fn (string $s) => str_contains(Names::said($s), $want));
+			$out = [];
+			foreach (array_chunk($names, 500) as $some) {
+				$out += $this->classIdsOf($types, $some, $limit);
+			}
+			arsort($out);
+			return array_slice($out, 0, $limit, true);
+		}
+		return $this->classIdsOf($types, null, $limit);
+	}
+
+	/** The entries, of all users, whose sender $fits. @param callable(string):bool $fits @return array<int,true> */
+	public function ofSenders(callable $fits): array {
+		return $this->classWhere('sender', $this->sendersLike($fits));
+	}
+
+	/** The different senders there are that $fits. @param callable(string):bool $fits @return list<string> */
+	public function sendersLike(callable $fits): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('sender')->from('fundus_class')->where($qb->expr()->neq('sender', $qb->createNamedParameter('')))->groupBy('sender');
+		$r = $qb->executeQuery();
+		$out = [];
+		while (($row = $r->fetch()) !== false) {
+			if ($fits((string)$row['sender'])) {
+				$out[] = (string)$row['sender'];
+			}
+		}
+		$r->closeCursor();
+		return $out;
+	}
+
+	/** @param ?list<string> $senders as they are kept; null: any @return array<int,int> file id → mtime */
+	private function classIdsOf(array $types, ?array $senders, int $limit): array {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('c.file_id', 'd.mtime')->from('fundus_class', 'c')->innerJoin('c', 'fundus_docs', 'd', 'd.file_id = c.file_id');
 		if ($types !== []) {
 			$qb->andWhere($qb->expr()->in('c.doctype', $qb->createNamedParameter(array_values($types), IQueryBuilder::PARAM_STR_ARRAY)));
 		}
-		if ($sender !== '') {
-			// "n-tv" and "n tv" are the same sender (DocTypes::sameName, 1.3.5.3): "_" is any one character
-			$qb->andWhere($qb->expr()->iLike('c.sender', $qb->createNamedParameter('%' . strtr($this->db->escapeLikeParameter($sender), [' ' => '_', '-' => '_']) . '%')));
+		if ($senders !== null) {
+			$qb->andWhere($qb->expr()->in('c.sender', $qb->createNamedParameter($senders, IQueryBuilder::PARAM_STR_ARRAY)));
 		}
 		$qb->orderBy('d.mtime', 'DESC')->setMaxResults($limit);
 		$out = [];
@@ -3004,17 +3038,7 @@ class IndexStore {
 	 * sender's line stands with the entry (1.3.5.7). @param callable(string):bool $fits @return array<int,true>
 	 */
 	public function sentBy(callable $fits, string $owner): array {
-		$qb = $this->db->getQueryBuilder();
-		$qb->select('sender')->from('fundus_class')->where($qb->expr()->neq('sender', $qb->createNamedParameter('')))->groupBy('sender');
-		$r = $qb->executeQuery();
-		$names = [];
-		while (($row = $r->fetch()) !== false) {
-			if ($fits((string)$row['sender'])) {
-				$names[] = (string)$row['sender'];
-			}
-		}
-		$r->closeCursor();
-		$out = $this->classWhere('sender', $names);
+		$out = $this->classWhere('sender', $this->sendersLike($fits));
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('file_id', 'note')->from('fundus_docs')->where($qb->expr()->eq('owner', $qb->createNamedParameter($owner)))
 			->andWhere($qb->expr()->eq('kind', $qb->createNamedParameter(MailService::KIND)));

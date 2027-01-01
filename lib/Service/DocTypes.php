@@ -413,7 +413,12 @@ class DocTypes {
 	}
 
 	/** Names as compared: Names::same(); the sender lines of an entry, one below the other: Names::said(). */
-	public static function sameName(string $s): string {
-		return str_contains($s, "\n") ? Names::said(...explode("\n", $s)) : Names::same($s);
+	public static function sameName(string $s, bool $asked = false): string {
+		if (str_contains($s, "\n")) {
+			return Names::said(...explode("\n", $s));
+		}
+		// a name looked for: senders are kept without their legal form (Firms). One word alone keeps it, else "Sample Ltd" would mean everybody called Sample – unless $asked in the search
+		$firm = Firms::recipient($s);
+		return Names::same($firm !== '' && ($asked || str_contains($firm, ' ')) ? $firm : $s);
 	}
 }

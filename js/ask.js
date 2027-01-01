@@ -1618,7 +1618,7 @@ body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; b
 			const a = l.a || {};
 			let hits = found(a.names || [], parts(q));
 			if (keep.for === q && keep.of) {   // what the server found beyond the names sent
-				hits = hits.concat(found(keep.of.names, parts(q)).filter((x) => !hits.some((y) => y.v === x.v)));
+				hits = hits.concat(found(keep.of.names, []).filter((x) => !hits.some((y) => y.v === x.v)));
 			}
 			if (like) {
 				const near = (x) => (x.v.toLowerCase().startsWith(like) ? 0 : 1);

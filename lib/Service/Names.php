@@ -224,7 +224,29 @@ final class Names {
 		if (preg_match('/["“”„«»‹›\'’‘‚]/u', $s)) {   // quotes are no part of a name (Firms, rule 2); "L'Angolo" keeps its sign
 			$s = preg_replace(['/["“”„«»‹›]|(?<!\p{L})[\'’‘‚]|[\'’‘‚](?!\p{L})/u', '/  +/'], ['', ' '], $s) ?? $s;
 		}
-		return strtr(mb_strtolower($s, 'UTF-8'), ['-' => ' ', "\u{2011}" => ' ']);
+		$s = strtr(mb_strtolower($s, 'UTF-8'), ['-' => ' ', "\u{2011}" => ' ']);
+		if (preg_match('/(?<!\p{L})dr(?!\p{L})/u', $s)) {   // rule 9
+			$s = preg_replace_callback('/(?<!\p{L})dr\.?(?: ?(?:' . DocWords::normed('faculty') . ')\.?(?= ))* +(\p{L}+)(?= )/u', fn ($m) => DocWords::has('given', $m[1]) ? $m[1] : $m[0], $s) ?? $s;
+		}
+		return preg_replace('/ (?:' . self::joins() . ') (?=\S)/u', ' ', $s) ?? $s;   // "Sample & Sons", "Sample and Sons" (Firms, rule 3)
+	}
+
+	private static function joins(): string {
+		static $re = [];
+		return $re[DocWords::mark()] ??= implode('|', array_map(fn ($w) => preg_quote($w, '/'), DocWords::words('joins'))) ?: '(?!)';
+	}
+
+	/**
+	 * What all spellings of ONE sender have in common (rule 9; Firms::key()): "Praxis Dr. med. Meise" and "Dr. Meise", "Dr. Erika Sample" and "Erika Sample", a company
+	 * however its signs and capitals are. Whoever asks whether two senders are the same asks this; for a name IN a line said() and same().
+	 */
+	public static function one(string $n): string {
+		static $kept = [];
+		$mark = DocWords::mark();
+		if (count($kept[$mark] ?? []) > 20000) {
+			$kept = [];
+		}
+		return $kept[$mark][$n] ??= Slots::isDoctor($n) || self::person($n) !== '' ? '+' . self::untitled(Slots::core(self::natural($n))) : Firms::key(Firms::hasForm($n) ? (Firms::name($n) ?: $n) : $n);
 	}
 
 	/** The sender lines of an entry, to look for a name in (same()), and rule 5. */
@@ -258,6 +280,16 @@ final class Names {
 
 	/** The ways a person's name may stand on a paper, as Slots::core() writes them, the usual one first. @return list<string> */
 	public static function forms(string $w): array {
+		static $kept = [];   // asked for every document, of far fewer names
+		$mark = DocWords::mark();
+		if (!isset($kept[$mark][$w])) {
+			$kept = [$mark => count($kept[$mark] ?? []) < 20000 ? $kept[$mark] ?? [] : []];
+			$kept[$mark][$w] = self::formsOf($w);
+		}
+		return $kept[$mark][$w];
+	}
+
+	private static function formsOf(string $w): array {
 		$out = [$first = Slots::core($n = self::natural($w, true)), Slots::core($w), Slots::core($n, true)];   // the last one as it was kept until 1.3.6.65
 		$t = explode(' ', $first);
 		if (count($t) > 1) {
@@ -272,9 +304,24 @@ final class Names {
 		return preg_match('/^(?:(?:dr|mag) )+((\p{L}+) \p{L}.*)$/u', $form, $m) && DocWords::has('given', $m[2]) ? $m[1] : $form;
 	}
 
-	/** Two names by their forms(): 2 the same, 1 but for a title (rule 9), 0 others. @param list<string> $a @param list<string> $b */
+	/** What of a name counts when its title (rule 9) or a company's legal form (Firms, rule 1) is left aside. @param list<string> $forms as forms() @return list<string> */
+	public static function loose(array $forms): array {
+		static $kept = [];
+		$out = [];
+		$mark = DocWords::mark();
+		foreach ($forms as $f) {
+			if (!isset($kept[$mark][$f])) {
+				$kept = [$mark => count($kept[$mark] ?? []) < 20000 ? $kept[$mark] ?? [] : []];
+				$kept[$mark][$f] = [self::untitled($f), Firms::key($f)];
+			}
+			array_push($out, ...$kept[$mark][$f]);
+		}
+		return array_values(array_filter(array_unique($out), fn ($x) => $x !== ''));
+	}
+
+	/** Two names by their forms(): 2 the same, 1 but for what loose() leaves aside, 0 others. @param list<string> $a @param list<string> $b */
 	public static function alike(array $a, array $b): int {
-		return array_intersect($a, $b) !== [] ? 2 : (array_intersect(array_map(self::untitled(...), $a), array_map(self::untitled(...), $b)) !== [] ? 1 : 0);
+		return array_intersect($a, $b) !== [] ? 2 : (array_intersect(self::loose($a), self::loose($b)) !== [] ? 1 : 0);
 	}
 
 	/** A street with its number or a postcode with its town: never anybody's name. */

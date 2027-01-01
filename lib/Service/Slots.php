@@ -40,7 +40,7 @@ final class Slots {
 	public const NAMES = ['person', 'sender', 'doctor', 'bank'];
 	public const MAX_LEVELS = 6;
 	/** Raise when a value is read otherwise from the same text: what is kept of the filing is counted anew (BinderOrder::slotKey()). 1: 1.3.6.31; 2: Names, 1.3.6.32; 3: PaperRoles, 1.3.6.38; 4: names only by their place, 1.3.6.39; 5: the star, 1.3.6.40; 6: aliases of words and numbers, 1.3.6.43; 7: the star takes couples, 1.3.6.45; 8: what was read by itself goes through the entries, 1.3.6.55 */
-	public const RULE = 11;
+	public const RULE = 12;
 
 	private const PLATE = '(?:[A-ZÄÖÜ]{1,3}-[A-Z]{1,2}[ ]?\d{1,4}[HE]?|D-[A-Z]{4}|D-\d{4}|(?:OE|HB|PH|OK|SP|OY|SE|LN|OO|LX)-[A-Z]{3}|[GFI]-[A-Z]{4})';
 	private const IBAN = '[A-Z]{2}\d{2}(?:[ ]?[A-Z\d]{4}){3,7}(?:[ ]?[A-Z\d]{1,3})?';
@@ -188,18 +188,40 @@ final class Slots {
 		return null;
 	}
 
-	/** The entry of the list that is this name: the exact one first, then one with a star, then the same person with or without "Dr." (Names, rule 9). @param list<string> $forms */
+	/** The entry of the list that is this name: the exact one first, then one with a star, then the same person with or without "Dr.", the same company with or without its legal form (Names::loose()). @param list<string> $forms */
 	private static function entryWith(array $slot, array $forms, string $name): ?array {
-		$names = self::kind($slot['id'], $slot['how'] ?? '') === 'name';
-		$title = null;
-		foreach ($slot['vals'] as $v) {
-			$is = $names ? Names::alike($forms, $v['c']) : (array_intersect($forms, $v['c']) !== [] ? 2 : 0);
-			if ($is === 2 || array_filter($v['wild'] ?? [], fn ($w) => Names::fits($w, $name)) !== []) {
-				return $v;
-			}
-			$title ??= $is === 1 ? $v : null;
+		if ($slot['vals'] === []) {
+			return null;
 		}
-		return $title;
+		$at = $slot['at'] ?? self::index($slot['vals']);
+		$first = fn (array $map, array $keys): int => min([PHP_INT_MAX, ...array_values(array_intersect_key($map, array_fill_keys($keys, true)))]);
+		$i = $first($at['exact'], $forms);
+		foreach ($at['wild'] as $n) {
+			if ($n < $i && array_filter($slot['vals'][$n]['wild'], fn ($w) => Names::fits($w, $name)) !== []) {
+				$i = $n;
+			}
+		}
+		if ($i === PHP_INT_MAX && self::kind($slot['id'], $slot['how'] ?? '') === 'name') {
+			$loose = Names::loose($forms);
+			if ($slot['id'] === 'person' && ($firm = Firms::recipient($name)) !== '') {
+				$loose[] = Firms::key($firm);
+			}
+			$i = $first($at['loose'], $loose);
+		}
+		return $slot['vals'][$i] ?? null;
+	}
+
+	/** The entries of a level, to be found by their forms: a document is not compared with each of them. @return array{exact:array<string,int>,loose:array<string,int>,wild:list<int>} the first one that has it */
+	public static function index(array $vals): array {
+		$at = ['exact' => [], 'loose' => [], 'wild' => []];
+		foreach ($vals as $i => $v) {
+			$at['exact'] += array_fill_keys($v['c'], $i);
+			$at['loose'] += array_fill_keys(Names::loose($v['c']), $i);
+			if (($v['wild'] ?? []) !== []) {
+				$at['wild'][] = $i;
+			}
+		}
+		return $at;
 	}
 
 	/** The name of the level's list that stands first here. @return ?array{0:string,1:string} */
@@ -246,7 +268,8 @@ final class Slots {
 		}
 		if ($kind === 'name' && self::own($slot['id'])) {   // whoever of its names sent the paper, or got it
 			$p = PaperRoles::patient((string)($paper['near'] ?? ''), self::told($slot));
-			return self::known($slot, $from, false) ?? self::known($slot, self::bothWays((string)($paper['to'] ?? '')), false)
+			$to = (string)($paper['to'] ?? '');
+			return self::known($slot, $from, false) ?? ($to === '' ? null : self::entryOf($slot, $to)) ?? self::known($slot, self::bothWays($to), false)
 				?? ($p !== '' ? [self::nameKey($p), $p] : self::known($slot, $top, false)) ?? (trim($sender) === '' ? self::known($slot, self::letterhead($raw, ''), false) : null);
 		}
 		$look = array_map(fn ($w) => [$w, false], $kind === 'name' ? [$from, $top] : ($kind === 'number' ? [] : [$from, $top, $text]));

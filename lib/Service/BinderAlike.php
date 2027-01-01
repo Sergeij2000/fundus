@@ -1055,7 +1055,7 @@ trait BinderAlike {
 					}
 					continue;
 				}
-				$k = ($sender !== '' ? 's:' . DocTypes::sameName($sender) : 't:' . Alike::norm($gist)) . '|' . $type;
+				$k = ($sender !== '' ? 's:' . Names::one($sender) : 't:' . Alike::norm($gist)) . '|' . $type;
 				$groups[$k] ??= ['marks' => array_merge([$sender !== '' ? ['sender', $sender] : ['text', $gist]], $type !== '' ? [['type', $type]] : []),
 					'name' => $sender !== '' ? $sender : $gist, 'sub' => (string)($types[$type] ?? ''), 'ids' => []];
 				$groups[$k]['ids'][] = $f;

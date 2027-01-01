@@ -95,6 +95,12 @@ trait BinderTwins {
 				return $c;
 			}
 		}
+		foreach ($kind === 'person' && ($firm = Firms::recipientKey($name)) !== '' ? $nodes : [] as $c => $n) {   // made firm when a recipient's tab had the legal form (Firms, rule 8)
+			$of = $n['parent'] === $id ? $n['rules']['of'] ?? null : null;
+			if ($of !== null && $of[0] === $kind && Firms::recipientKey((string)$of[2]) === $firm) {
+				return $c;
+			}
+		}
 		// made firm when company names were cut (Firms, rule 7)
 		foreach ($kind !== 'person' && (in_array($kind, Slots::NAMES, true) || Slots::own($kind)) ? Firms::once($name) : [] as $o) {
 			foreach ($nodes as $c => $n) {

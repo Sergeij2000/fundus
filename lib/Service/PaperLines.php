@@ -251,7 +251,7 @@ class PaperLines {
 				->andWhere($qb->expr()->neq('p.holder', $qb->createNamedParameter('')))->andWhere($qb->expr()->eq('d.owner', $qb->createNamedParameter($uid)));
 			$r = $qb->executeQuery();
 			while (($row = $r->fetch()) !== false) {
-				if (Names::untitled(self::key((string)$row['holder'])) !== Names::untitled((string)$row['to_key'])) {
+				if (Names::alike([self::key((string)$row['holder'])], [(string)$row['to_key']]) === 0) {
 					$n[(string)$row['account']][(string)$row['holder']] = ($n[(string)$row['account']][(string)$row['holder']] ?? 0) + 1;
 				}
 			}
@@ -334,7 +334,7 @@ class PaperLines {
 				if ($x['fromFrom'] === 'bank' || $x['account'] !== '') {
 					$n['statements']++;
 					$n['accounts'] += $x['account'] !== '' ? 1 : 0;
-					$n['holder'] += $x['holder'] !== '' && Names::same($x['holder']) !== Names::same($x['to']) ? 1 : 0;
+					$n['holder'] += $x['holder'] !== '' && Names::alike(Names::forms($x['holder']), Names::forms($x['to'])) === 0 ? 1 : 0;
 				}
 			}
 			$r->closeCursor();

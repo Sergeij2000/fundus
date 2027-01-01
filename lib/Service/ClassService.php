@@ -267,11 +267,13 @@ class ClassService {
 	/** Other entries of the user from the same sender whose field differs and was not set by hand. @return list<int> */
 	private function sameSender(string $uid, int $id, string $field, string $sender, string $value): array {
 		$bit = self::FIELDS[$field];
+		$one = Names::one($sender);   // in all its spellings
+		$names = array_slice($this->store->sendersLike(fn (string $s) => $s === $sender || Names::one($s) === $one), 0, 900);
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('c.file_id', 'c.manual', 'c.' . $field)->from('fundus_class', 'c')
 			->innerJoin('c', 'fundus_docs', 'd', 'd.file_id = c.file_id')
 			->where($qb->expr()->eq('d.owner', $qb->createNamedParameter($uid)))
-			->andWhere($qb->expr()->eq($qb->func()->lower('c.sender'), $qb->createNamedParameter(mb_strtolower($sender, 'UTF-8'))))
+			->andWhere($qb->expr()->in('c.sender', $qb->createNamedParameter($names, IQueryBuilder::PARAM_STR_ARRAY)))
 			->andWhere($qb->expr()->neq('c.file_id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)));
 		$r = $qb->executeQuery();
 		$out = [];

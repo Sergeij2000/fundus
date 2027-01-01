@@ -187,7 +187,7 @@ class Misread {
 		$odd = fn (string $n): int => preg_match_all('/\p{L}\d|\d\p{L}/u', $n);
 		$todo = [];   // the misread one => [the right one, near()]
 		foreach (self::pairs($names) as [$a, $b, $near]) {
-			if (Slots::nameKey($a) === Slots::nameKey($b) || ($isTold($a) && $isTold($b))) {
+			if (Names::one($a) === Names::one($b) || ($isTold($a) && $isTold($b))) {
 				continue;   // the same but for signs (BinderOrder::oneSpelling()); two the reader keeps apart
 			}
 			$by = (int)$isTold($a) <=> (int)$isTold($b) ?: $from[$a] <=> $from[$b] ?: $odd($b) <=> $odd($a);
@@ -265,7 +265,7 @@ class Misread {
 			return true;
 		}
 		foreach ($others[$m] ?? [] as $n => $_) {
-			if ((string)$n !== $bad && (string)$n !== $good && self::near((string)$n, $good) === 0 && Slots::nameKey((string)$n) !== Slots::nameKey($good)) {
+			if ((string)$n !== $bad && (string)$n !== $good && self::near((string)$n, $good) === 0 && Names::one((string)$n) !== Names::one($good)) {
 				return true;
 			}
 		}

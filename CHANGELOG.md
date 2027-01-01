@@ -3,6 +3,15 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.70 — 2027-01-01
+**Changed**
+- Company names as recipients follow the rules for senders: one tab for all spellings, without the legal form. A name broken over two lines of the address field is read whole. The properties show it as printed.
+- All places that use names now go by the same rules for titles, legal forms, quotes, hyphens, capitals, "&" and "and": rules for sender and recipient, levels of your own, aliases, the list of names, the search with "von:" / "from:", "other documents of this sender", patients, account holders, proposals.
+- The list of names has one line for all spellings of a name.
+
+**Fixed**
+- Looking for a name among many entries is faster.
+
 ## 1.3.6.69 — 2027-01-01
 **Changed**
 - Companies are recognised with their whole name instead of its first two words: "Sample & Sons", "Hotel at the Lake", "City Works Sampletown Grid", "1&1", names in quotes of any kind. The legal form is left out. Quotes, hyphens, capitals and "and" instead of "&" make no other company.

@@ -220,7 +220,7 @@ trait BinderWhy {
 		$in = fn (string $where): bool => array_filter($ways, fn ($w) => Alike::has($where, Names::natural($w)) || Alike::has($where, $w)) !== [];
 		if ($this->kindOf($this->slotStore($uid), $k) === 'name') {   // KINDS in Slots: never from the text
 			$forms = Slots::allForms($k, $ways);
-			$on = fn (string $x): bool => array_filter($forms, fn ($w) => str_contains(Slots::bothWays($x), ' ' . $w . ' ')) !== [];
+			$on = fn (string $x): bool => Names::alike($forms, Slots::forms($k, $x)) > 0 || array_filter($forms, fn ($w) => str_contains(Slots::bothWays($x), ' ' . $w . ' ')) !== [];
 			$to = $this->store->paper()->rolesOf([$f])[$f] ?? [];
 			return match (true) {
 				$on((string)($this->universe($uid, [$f])[$f]['sender'] ?? '')) => $this->l->t('it is the sender'),
