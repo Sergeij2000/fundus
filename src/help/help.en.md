@@ -427,7 +427,7 @@ If you searched before, the PDF opens right at the first match. The arrows next 
 
 ![PDF at the match](pdf 65%)
 
-- **Larger and smaller:** spread two fingers, double-tap, or ⌘ or Ctrl with the mouse wheel. In Chrome on a Mac the double tap on the Magic Mouse or trackpad does it, too, with photos as well.
+- **Larger and smaller:** spread two fingers, double-tap, or ⌘ or Ctrl with the mouse wheel. On a Mac a double click does it, too. Only Chrome understands the double tap on the Magic Mouse or trackpad, with photos as well; Safari tells no page about it.
 - **Copy text:** mark it with the mouse; on a phone or tablet, press long.
 - **Offline:** the app keeps recently opened PDFs on the device.
 

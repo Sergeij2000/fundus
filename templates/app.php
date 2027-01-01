@@ -43,6 +43,8 @@ html { background: #242424; }
 @keyframes fa-boot-turn { to { transform: rotate(360deg); } }
 @keyframes fa-boot-out { to { opacity: 0; visibility: hidden; } }
 </style>
+<?php /* Safari on a Mac shows the app in a frame: first of all, nothing else is to load out here (src/js/frame) */ ?>
+<script src="<?php p($_['web'] . '/js/frame.js?v=' . $_['version']); ?>"<?php if ($_['nonce'] !== '') { ?> nonce="<?php p($_['nonce']); ?>"<?php } ?>></script>
 <link rel="stylesheet" href="<?php p($_['web'] . '/css/binders.css?v=' . $_['version']); ?>">
 <link rel="stylesheet" href="<?php p($_['web'] . '/css/app.css?v=' . $_['version']); ?>">
 <?php if (($_['colors'] ?? '') !== '') { /* this Nextcloud's accent colour for the design "Nextcloud" (lib/Service/ServerColors.php) */ ?>

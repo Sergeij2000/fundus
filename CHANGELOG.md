@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.67 — 2027-01-01
+**Fixed**
+- Safari on a Mac: a double tap on the Magic Mouse or trackpad no longer enlarges the whole app. The app now stands in a frame that fills the window. In the viewer a double click, spreading two fingers and ⌘ with the mouse wheel enlarge the document as before. Chrome, iPhone and iPad are unchanged.
+
 ## 1.3.6.66 — 2027-01-01
 **Changed**
 - Names are read with everything that belongs to them: chains of titles with subject, brackets and female forms ("Prof. Dr. med. dent.", "Dipl.-Ing. (FH)", "Ing. E-Technik", "Mag.a"), titles of other countries ("MUDr.", "mgr inż.", "Dott.ssa", "drs."), "Graf von", "von und zu", "Van Der", "dos", and "jun.", "III" behind the name. A name never ends behind a title.

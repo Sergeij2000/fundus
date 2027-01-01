@@ -482,7 +482,7 @@ Hast du vorher gesucht, öffnet sich das PDF gleich an der ersten Fundstelle. Mi
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-pdf-dark.webp"><img src="../img/help/de-pdf-light.webp" alt="PDF an der Fundstelle" width="65%"></picture>
 
-- **Größer und kleiner:** zwei Finger spreizen, doppelt tippen oder ⌘ bzw. Strg und das Mausrad. In Chrome geht am Mac auch der Doppeltipp auf Magic Mouse oder Trackpad, bei Fotos ebenso.
+- **Größer und kleiner:** zwei Finger spreizen, doppelt tippen oder ⌘ bzw. Strg und das Mausrad. Am Mac geht auch der Doppelklick. Den Doppeltipp auf Magic Mouse oder Trackpad versteht nur Chrome, bei Fotos ebenso; Safari meldet ihn keiner Seite.
 - **Text kopieren:** mit der Maus markieren, auf Handy und Tablet lange drücken.
 - **Ohne Netz:** Zuletzt geöffnete PDFs behält die App auf dem Gerät.
 
