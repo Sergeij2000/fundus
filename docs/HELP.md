@@ -715,7 +715,7 @@ The button with the label <img src="icons/tag.svg" alt="tag" width="18" align="c
 “Automatic” means: Fundus found this out by itself. If something is wrong, just change it. Your entry then counts, even when Fundus reads the file again.
 
 - **Tags** are keywords of your own. The search finds them and puts such matches first.
-- **Type** and **sender** are recognised from the first page. The sender is whose web address stands in the letterhead, else the name above street and town. If you enter the sender or subject yourself, the search finds those words too.
+- **Type** and **sender** are recognised from the first page. The sender stands in the small line above the address field; without one, it is whose web address stands in the letterhead, else the name above street and town. Titles like “Power of attorney”, months and streets are no sender; if Fundus finds no name, it stays open. On printed mails the line “From” counts, on Word letters whoever signed. If you enter the sender or subject yourself, the search finds those words too.
 - **Recipient** is given for PDFs, with the place it is from: the address field, the account holder or the patient. If Fundus finds no address field, it says “open”. The place is told below the sender, too. Bank and credit card statements also show the **account** with its holder. The filing goes by this, too.
 - **Filing** shows where the document is filed. ⇄ moves it, × takes it out.
 - **Into the new place** moves it within the filing, **In addition** puts it in both places.

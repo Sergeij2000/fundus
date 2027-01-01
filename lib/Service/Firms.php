@@ -33,7 +33,7 @@ final class Firms {
 
 	/** @param string $in where it is looked for: in a line all in capitals it is written so, too, "SAMPLE GMBH" – but "EG" is the ground floor then */
 	private static function form(string $in): string {
-		return (mb_strtoupper($in, 'UTF-8') === $in ? '(?i:(?!EG|EK)' : '(?:') . '(?:' . DocWords::of('forms') . '))(?!\p{L})';
+		return (mb_strtoupper($in, 'UTF-8') === $in ? '(?i:(?!EG|EK)' : '(?:') . '(?:' . DocWords::of('forms') . '))(?![\p{L}\d])';
 	}
 
 	/** Does a legal form stand behind a name here? */
@@ -244,7 +244,7 @@ final class Firms {
 			$join = DocWords::has('joins', $lw) || DocWords::has('joins', mb_strtolower($w, 'UTF-8'));
 			if (preg_match('/[:;@\/|·•]/u', $raw) || ($i > 0 && str_ends_with($raw, ',') && !$joined) || preg_match('/^[-–—]$/u', $raw) || count($out) >= self::WORDS
 				|| (preg_match('/^\d+$/', $w) && $i > 0) || (preg_match('/\p{L}{6,}\.$/u', $raw) && $i > 0)
-				|| (!$join && !preg_match('/^(?:\p{Lu}|\d)/u', $w) && !DocWords::has('firmsmall', $lw))
+				|| (!$join && !preg_match('/^(?:\p{Ll}{0,5}\p{Lu}|\d)/u', $w) && !DocWords::has('firmsmall', $lw))
 				|| (preg_match('/^\p{Lu}/u', $w) && preg_match('/^(?:' . DocWords::of('nofirm') . ')$/iu', $w) && !DocWords::has('firmsmall', $w))) {
 				break;
 			}
@@ -262,7 +262,7 @@ final class Firms {
 
 	/** The line of a letterhead that begins with a company, up to its legal form; '' none. */
 	public static function atStart(string $line): string {
-		if (Names::isTown($line) || !preg_match('/^["“”„«»‹›\'’‘‚]?((?:\p{Lu}|\d+[&+]\d)[^:@]{1,80}?(?:[ ,\-"“”„«»‹›\'’‘‚]+|(?<!\p{L}))' . self::form($line) . ')/u', $line, $m)) {
+		if (Names::isTown($line) || !preg_match('/^["“”„«»‹›\'’‘‚]?((?:\p{Lu}|\p{Ll}{1,5}\p{Lu}|\d+[&+]\d|\p{Ll}{3,} (?=' . self::form($line) . '))[^:@]{0,80}?(?:[ ,\-"“”„«»‹›\'’‘‚]+|(?<!\p{L}))' . self::form($line) . ')/u', $line, $m)) {
 			return '';
 		}
 		$n = trim($m[1]);
@@ -282,7 +282,7 @@ final class Firms {
 				$l = $before . ' ' . $l;
 			}
 			$before = $l;
-			$s = Names::isTown($l) ? '' : self::name(self::inLine($l));
+			$s = Names::isTown($l) ? '' : self::name(self::inLine(SenderName::lead($l)));
 			if ($s !== '' && !Names::isPlace($s)) {
 				$out[$s] = ($out[$s] ?? 0) + 1;
 			}

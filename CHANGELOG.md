@@ -3,6 +3,17 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.77 — 2027-01-01
+**Senders and recipients**
+- A title, a month, a street, a form label or the maker of the printing program is no longer taken for a sender. Without a real name the sender stays open.
+- The small line above an address is read without its street, and a name cut short there is completed from the letterhead.
+- Printed mails are from whom the line "From" names, Word letters from whoever signed them.
+- Owners communities written in one line, and addresses below "Mr/Mrs/Company" or "Policyholder", are recognised as recipients.
+- Five new word lists for this in "Document recognition".
+
+**New**
+- `occ fundus:sample --part 2` writes another mixture of documents.
+
 ## 1.3.6.76 — 2027-01-01
 **New**
 - `occ fundus:sample <user>` writes a mixture of documents (first page as text, no files, nothing private) to check the recognition with. It only reads.

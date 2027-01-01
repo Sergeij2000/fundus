@@ -715,7 +715,7 @@ Der Knopf mit dem Etikett <img src="icons/tag.svg" alt="tag" width="18" align="c
 „Automatisch“ heißt: Das hat Fundus selbst erkannt. Stimmt etwas nicht, ändere es einfach. Deine Angabe gilt dann, auch wenn Fundus die Datei neu liest.
 
 - **Tags** sind eigene Stichwörter. Die Suche findet sie und stellt solche Treffer nach vorn.
-- **Art** und **Absender** erkennt Fundus an der ersten Seite. Der Absender ist, wessen Webadresse im Briefkopf steht, sonst der Name über Straße und Ort. Trägst du Absender oder Betreff selbst ein, findet die Suche auch diese Wörter.
+- **Art** und **Absender** erkennt Fundus an der ersten Seite. Der Absender steht in der kleinen Zeile über dem Adressfeld; fehlt sie, ist es, wessen Webadresse im Briefkopf steht, sonst der Name über Straße und Ort. Überschriften wie „Vollmacht“, Monate und Straßen sind kein Absender; findet Fundus keinen Namen, bleibt er offen. Bei ausgedruckten Mails zählt die Zeile „Von“, bei Word-Briefen, wer unterschrieben hat. Trägst du Absender oder Betreff selbst ein, findet die Suche auch diese Wörter.
 - **Empfänger** steht bei PDFs dabei, mit der Stelle, von der er stammt: Adressfeld, Kontoinhaber oder Patient. Findet Fundus kein Adressfeld, steht dort „offen“. Auch unter dem Absender steht die Stelle. Bei Kontoauszügen und Kreditkartenabrechnungen kommt das **Konto** mit seinem Inhaber dazu. Danach sortiert Fundus auch die Ablage.
 - **Ablage** zeigt, wo das Dokument einsortiert ist. ⇄ ordnet es um, × nimmt es heraus.
 - **Am neuen Ablageort** verschiebt innerhalb der Ablage, **Zusätzlich** legt es an beiden Stellen ab.

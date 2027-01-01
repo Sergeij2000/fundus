@@ -36,11 +36,15 @@ class Sample extends Command {
 	protected function configure(): void {
 		$this->setName('fundus:sample')->setDescription('Write a mixture of documents (first page as text, no files) to check the recognition with; reads only, nothing private')
 			->addArgument('user', InputArgument::REQUIRED, 'Whose documents')
-			->addOption('number', null, InputOption::VALUE_REQUIRED, 'How many', '800');
+			->addOption('number', null, InputOption::VALUE_REQUIRED, 'How many', '800')
+			->addOption('part', null, InputOption::VALUE_REQUIRED, '1, 2, 3 …: another mixture, none of its documents in the one before', '1');
 	}
 
 	/** @param array<int,string> $all id => sender, '' open @return list<int> */
-	public static function choose(array $all, int $max): array {
+	public static function choose(array $all, int $max, int $part = 1): array {
+		for (; $part > 1; $part--) {
+			$all = array_diff_key($all, array_flip(self::choose($all, $max)));
+		}
 		$ids = array_keys($all);
 		usort($ids, fn ($a, $b) => md5('s' . $a) <=> md5('s' . $b));
 		$open = $named = $later = $n = [];
@@ -81,7 +85,7 @@ class Sample extends Command {
 			}
 		}
 		$n = 0;
-		foreach (array_chunk(self::choose($all, max(1, min(5000, (int)$input->getOption('number')))), 100) as $ids) {
+		foreach (array_chunk(self::choose($all, max(1, min(5000, (int)$input->getOption('number'))), max(1, min(20, (int)$input->getOption('part')))), 100) as $ids) {
 			$docs = $this->store->docs($ids);
 			$text = $this->store->heads($ids, self::TEXT, false);
 			$cls = $this->store->classesOf($ids);

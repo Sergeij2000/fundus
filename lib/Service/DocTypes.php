@@ -14,7 +14,7 @@ namespace OCA\Fundus\Service;
  */
 class DocTypes {
 	/** Raise to classify every entry anew (IndexStore::fillClasses). */
-	public const RULE = '23';   // 23: a web page sent by mail is a clip, a word in a bank's sentence makes no securities (1.3.6.71); 22: companies with their whole name (Firms, 1.3.6.69); 21: names with all their parts (Names, rule 8; 1.3.6.66); 20: a name does not end behind a title (1.3.6.63); 19: senders with their whole name, a booking is a journey only with signs of one (1.3.6.61); 18: a paper is what it says of itself (PaperKind, 1.3.6.60); 16: a bank's paper is no invoice, securities are a kind (1.3.6.56); 15: by the place on the sheet (1.3.6.38); 14: persons by Names, no street as a sender (1.3.6.32); 13: what a statement is, told in one place (Slots::isStatement(), 1.3.6.29); 12: a statement's sender is its bank (1.3.6.28); 11: both languages from one table (DocWords, 1.3.5.26); 10: a sender from a web address as the text writes it ("n-tv", 1.3.5.3); 9: no areas (1.2.7.4) – everything recognised anew, the column emptied; 2: areas, the property-management types, the admin's list (1.2.6.38); 3: the subject (1.2.6.45); 4: mail attachments, addresses, mended subjects and senders (1.2.6.46); 5: no thin subjects, numbers, no type word in a sender (1.2.6.47); 6: no sentences as subject (1.2.6.49); 7: a mail's number in its heading (1.2.6.51); 8: the matter's number by type (1.2.6.52)
+	public const RULE = '24';   // 23: a web page sent by mail is a clip, a word in a bank's sentence makes no securities (1.3.6.71); 22: companies with their whole name (Firms, 1.3.6.69); 21: names with all their parts (Names, rule 8; 1.3.6.66); 20: a name does not end behind a title (1.3.6.63); 19: senders with their whole name, a booking is a journey only with signs of one (1.3.6.61); 18: a paper is what it says of itself (PaperKind, 1.3.6.60); 16: a bank's paper is no invoice, securities are a kind (1.3.6.56); 15: by the place on the sheet (1.3.6.38); 14: persons by Names, no street as a sender (1.3.6.32); 13: what a statement is, told in one place (Slots::isStatement(), 1.3.6.29); 12: a statement's sender is its bank (1.3.6.28); 11: both languages from one table (DocWords, 1.3.5.26); 10: a sender from a web address as the text writes it ("n-tv", 1.3.5.3); 9: no areas (1.2.7.4) – everything recognised anew, the column emptied; 2: areas, the property-management types, the admin's list (1.2.6.38); 3: the subject (1.2.6.45); 4: mail attachments, addresses, mended subjects and senders (1.2.6.46); 5: no thin subjects, numbers, no type word in a sender (1.2.6.47); 6: no sentences as subject (1.2.6.49); 7: a mail's number in its heading (1.2.6.51); 8: the matter's number by type (1.2.6.52)
 
 	// the words themselves, German and English: DocWords, nowhere else (1.3.5.26)
 
@@ -319,7 +319,8 @@ class DocTypes {
 		return [array_diff_key($own, DocWords::TYPES) + $own, $off];
 	}
 
-	private static function mailSender(string $from, string $text): string {
+	/** Whom a mail is from: the name, else the address's. */
+	public static function mailSender(string $from, string $text): string {
 		$from = trim($from);
 		if ($from !== '' && !str_contains($from, '@')) {
 			$s = Names::person($from) !== '' ? Names::listed($from) : Firms::name($from);   // "Muster, Max" and "Max Muster" are one sender (1.3.6.32, Jo)
@@ -344,6 +345,9 @@ class DocTypes {
 		if (!empty($roles['placed'])) {
 			return self::paperSender($roles);
 		}
+		if (($roles['from'] ?? '') !== '') {
+			return self::paperSender($roles);   // a letter with a signature (PaperRoles, rule 16)
+		}
 		$company = self::company($head);
 		$person = Names::sender($text, $company !== '');
 		return $person !== '' ? Names::listed($person, true) : $company;
@@ -363,7 +367,7 @@ class DocTypes {
 
 	/** A company by its legal form or a web address in this text. Its text is chosen by the caller: the head of a document, or letterhead and foot (PaperRoles). */
 	public static function company(string $head): string {
-		$names = Firms::inText($head);
+		$names = array_filter(Firms::inText($head), fn ($n) => SenderName::ok((string)$n), ARRAY_FILTER_USE_KEY);
 		$domains = [];
 		if (preg_match_all('/(?:www\.|@|https?:\/\/)([a-z0-9-]+\.)*?([a-z0-9-]{2,})\.(?:' . DocWords::of('domains') . ')\b/i', $head, $md)) {
 			foreach ($md[2] as $d) {
