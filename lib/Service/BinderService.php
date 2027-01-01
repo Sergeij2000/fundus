@@ -1796,6 +1796,8 @@ class BinderService {
 	 * Tests: server/binder_back.php ("Just filed"), ui/nc_refile.js
 	 */
 	private const TOUCHED_MAX = 5000;
+	/** So many changed entries are worked out alone; more, and all is counted anew (3,000 until 1.3.6.71: while the kinds were recognised anew that was every few minutes). */
+	private const MANY = 20000;
 
 	/** One step of filing by hand; $files: the papers it is about, those of filing_undo come by themselves. */
 	public function step(string $uid, callable $f, array $files = []): mixed {
@@ -1847,8 +1849,8 @@ class BinderService {
 			if ($u === []) {
 				continue;
 			}
-			$mine = $this->evaluate($nodes, $u, $hand, null, $uid);
-			foreach ($this->autoTabs($nodes, $mine, $u, $virt, $uid) as $id => $set) {
+			$mine = $nodes === [] ? [] : $this->evaluate($nodes, $u, $hand, null, $uid);
+			foreach ($mine === [] ? [] : $this->autoTabs($nodes, $mine, $u, $virt, $uid) as $id => $set) {
 				$mine[$id] = ($mine[$id] ?? []) + $set;
 			}
 			$held = [];
@@ -2010,8 +2012,8 @@ class BinderService {
 					}
 					return $this->setsOf[$uid];
 				}
-				$new = ($seen < (int)$hit['at'] + self::SETTLE ? $this->idsSince($uid, max(0, (int)$hit['at'] - self::SETTLE), $kept ? 300 : 3000) : null)
-					?? $this->idsSince($uid, (int)$hit['at'], $kept ? 300 : 3000);
+				$new = ($seen < (int)$hit['at'] + self::SETTLE ? $this->idsSince($uid, max(0, (int)$hit['at'] - self::SETTLE), $kept ? 300 : self::MANY) : null)
+					?? $this->idsSince($uid, (int)$hit['at'], $kept ? 300 : self::MANY);
 				if ($new !== null) {
 					// what was read since: taken out everywhere, worked out alone, put back
 					$gone = array_fill_keys($new, true);
@@ -2019,31 +2021,15 @@ class BinderService {
 						$sets[$id] = array_diff_key($set, $gone);
 					}
 					$inbox = array_diff_key($inbox, $gone);
-					// also music and the like put there by hand: read again, it was gone until the next whole count (1.3.5.7)
-					$put = $new === [] ? [] : $this->handOf($uid, $new);
-					$u = array_filter($new === [] ? [] : $this->universe($uid, $new), fn ($d, $f) => self::filable($d) || max($put[$f] ?? [0]) > 0, ARRAY_FILTER_USE_BOTH);
-					if ($u !== [] && $nodes !== []) {
-						$fresh = $this->evaluate($nodes, $u, $this->handOf($uid, array_keys($u)), null, $uid);
+					// worked out alone, in parts (the one way for it: alone()); new automatic tabs come into being with it (a new year, folder …)
+					if ($new !== []) {
+						@set_time_limit(900);
+						[$fresh, $in] = $this->alone($uid, $nodes, $new, $virt);
 						foreach ($fresh as $id => $set) {
 							$sets[$id] = ($sets[$id] ?? []) + $set;
 						}
-						// the new ones into their automatic tabs, new tabs where needed (a new year, folder …)
-						foreach ($this->autoTabs($nodes, $fresh, $u, $virt, $uid) as $id => $set) {
-							$sets[$id] = ($sets[$id] ?? []) + $set;
-						}
 						$virt = self::settle($virt, $sets);
-					}
-					foreach ($u as $f => $d) {
-						$in = false;
-						foreach ($sets as $set) {
-							if (isset($set[$f])) {
-								$in = true;
-								break;
-							}
-						}
-						if (!$in && self::toInboxish($uid, $d, $put[$f] ?? [])) {
-							$inbox[$f] = true;
-						}
+						$inbox += $in;
 					}
 					if ($n !== (int)$hit['n'] + count($new)) {
 						// some were removed (or read again): only those still there

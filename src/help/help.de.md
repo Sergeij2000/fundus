@@ -457,7 +457,7 @@ Die Lupe :icon-find: oben sucht nur im geöffneten Dokument. Am Computer geht da
 
 Die Ablage ordnet deine Dokumente nach Themen, wie Aktenordner im Regal. Verschoben wird dabei nichts: Die Dateien bleiben in ihren Nextcloud-Ordnern.
 
-> **Noch keine Ablage?** Ablageordner legst du einmal an, am schnellsten mit den Vorschlägen von Fundus. Ein Hinweis über der Trefferliste führt dorthin, sonst findest du sie in den persönlichen Einstellungen unter **Vorschläge**. Wie das geht, steht unter [Die eigenen Ablageordner anlegen](#fh-setup-filing). Solange es keine gibt, fehlt der Knopf **Ablage ›**. Solange Fundus die Ablage nach dem Start noch berechnet, fehlt der Knopf; er kommt von selbst.
+> **Noch keine Ablage?** Ablageordner legst du einmal an, am schnellsten mit den Vorschlägen von Fundus. Ein Hinweis über der Trefferliste führt dorthin, sonst findest du sie in den persönlichen Einstellungen unter **Vorschläge**. Wie das geht, steht unter [Die eigenen Ablageordner anlegen](#fh-setup-filing). Solange es keine gibt, fehlt der Knopf **Ablage ›**. Wird die Ablage zum ersten Mal berechnet, fehlt der Knopf bis dahin; er kommt von selbst.
 
 **Ablage ›** über der Liste öffnet sie. Die Zahl sagt, wie viele Dokumente in einem Ablageordner liegen:
 
@@ -473,7 +473,7 @@ Tippe auf einen Ablageordner, um hineinzugehen. Das Suchfeld sucht jetzt nur noc
 - **Register:** Größere Ablageordner sind unterteilt, zum Beispiel „Fahrzeuge“ in „Werkstatt und TÜV“.
 - **Nach einer geänderten Regel:** Fundus zählt nur den geänderten Ablageordner neu. Das dauert meist einen Moment. Solange stehen Punkte statt der Zahlen da. Register und Einträge erscheinen danach von selbst.
 - **In den Einstellungen etwas geändert?** Die Ablage in der App zieht von selbst nach, etwa zwei Sekunden nach deiner letzten Eingabe. In einem anderen Browser oder auf einem anderen Gerät, sobald du dort wieder in die App gehst.
-- **Es zählt noch?** Du kannst weiterblättern. Fundus zeigt so lange den letzten Stand und bringt ihn auf den neuesten, sobald die Ablage berechnet ist.
+- **Es zählt noch?** Du kannst weiterblättern. Fundus zeigt so lange den letzten Stand und bringt ihn auf den neuesten, sobald die Ablage berechnet ist. Auch nach einem Update oder Neustart des Servers ist die letzte Ablage sofort da.
 - **Eingang:** Hier liegt, was Fundus nicht sicher zuordnen konnte.
 
 ### Ablegen: Ähnliche kommen gleich mit {#fh-place}

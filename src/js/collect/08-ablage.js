@@ -65,7 +65,15 @@
 		} catch (e) {
 			// not remembered: it may be there for a moment
 		}
-		const hidden = () => !busy.settled && (busy.by || busy.bare || busy.was);
+		// (1.3.6.72, Jo: the last filing is to be there at the start) The last result is kept, here and on the server: with its numbers there is something to
+		// show, and "Filing ›" is there at once, whatever is being counted behind it
+		const known = () => {
+			const top = memo.get(0);
+			return !!top && !top.quick && (top.kids || []).some((k) => k.count > 0);
+		};
+		const hidden = () => !busy.settled && !known() && (busy.by || busy.bare || busy.was);
+		/** Is this answer worth keeping? One from before a change as well, as long as it has all its numbers: it is shown first and then brought up to date. */
+		const whole = (r) => !r.pending || (!!r.old && !(r.kids || []).some((k) => k.count === null));
 		const busyNow = (now) => {
 			const before = hidden();
 			Object.assign(busy, now);
@@ -105,10 +113,11 @@
 		};
 		/** The nodes below, fetched quietly so a tap on them shows at once (the server keeps its counts). */
 		let warmQ = [];
+		const aged = new Set();   // kept, but from before a count that was still under way
 		let warming = false;
 		let ahead = 0;
 		const warm = (ids) => {
-			warmQ = ids.filter((id) => !memo.has(id)).slice(0, 40);
+			warmQ = ids.filter((id) => !memo.has(id) || aged.has(id)).slice(0, 40);   // (from before a count: once more when that is through, and their lists then)
 			ahead = 12;   // so many lists: the server has others to answer, too
 			if (warming) {
 				return;
@@ -121,10 +130,11 @@
 					return;
 				}
 				o.get('/api/binders/browse?id=' + id).then((r) => {
-					if (!r.pending) {
+					if (whole(r)) {
 						keep(id, r);
 					}
-					return r.loose > 0 && !r.priv && o.listAhead && ahead-- > 0 ? o.listAhead(paramsOf(id)) : null;   // and what one sees first in it
+					aged[r.pending ? 'add' : 'delete'](id);
+					return !r.pending && r.loose > 0 && !r.priv && o.listAhead && ahead-- > 0 ? o.listAhead(paramsOf(id)) : null;   // and what one sees first in it
 				}).catch(() => {}).then(() => setTimeout(next, 30));
 			};
 			setTimeout(next, 300);
@@ -350,7 +360,7 @@
 					}).catch(() => {});
 				}
 				const r = await o.get('/api/binders/browse?id=' + id);
-				if (!r.pending) {
+				if (whole(r)) {
 					keep(id, r);   // never the unfinished one: it would be shown first at every visit
 				}
 				if (mine !== seq) {
@@ -852,6 +862,10 @@
 				}
 				busyNow({ bare: !!r.pending && !r.old, answered: true });
 				if (r.pending) {   // still being worked out: the names are known, the numbers in a while (1.3.5.5)
+					if (whole(r)) {
+						keep(0, r);
+						warm((r.kids || []).map((k) => k.id));
+					}
 					clearTimeout(soon);
 					if (sore <= 7) {
 						count().then((x) => {

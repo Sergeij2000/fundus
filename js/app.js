@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.3.6.71';
+	const VERSION = '1.3.6.72';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -1582,15 +1582,7 @@
 			if (forgot === seenForget.n) {
 				seenKeep(lastKey(), data);
 			}
-			try {
-				if (data.hits.some((h) => h.priv)) {
-					localStorage.removeItem(LAST_KEY);   // private files are never kept for the next start: it may be locked then (1.3.5.12)
-				} else {
-					localStorage.setItem(LAST_KEY, JSON.stringify({ k: lastKey(), d: data }));
-				}
-			} catch (e) {
-				// full or private mode: just not kept
-			}
+			lastLists.put(lastKey(), data);
 		}
 		if (quiet && !append && st.shownKey === lastKey() && st.sig === listSig(withoutDeleted(data))) {
 			return;   // the same as on screen: leave it be
@@ -1732,8 +1724,47 @@
 		}
 	}
 
-	// Last first page of results, shown at once when the app opens with the same search.
+	/*
+	 * LISTS KEPT FOR THE NEXT START (1.3.6.72, Jo: "building up the list after a restart takes rather long"). Shown at once when the app opens; the server's answer
+	 * then takes their place. Until 1.3.6.71 only the list shown last was kept: whoever had looked into the filing began with "Loading …" the next time, for
+	 * the app opens with the ordinary list (the last search and filters, but no binder). Now the last few are, each under its question.
+	 *  - Private files are never kept: it may be locked then (1.3.5.12). Only they are left out; before, one of them threw the whole list away.
+	 *  - No room in the browser: the oldest go first. Test: tests/ui/start_list.js
+	 */
 	const LAST_KEY = 'fundus.app.last';
+	const lastLists = {
+		MOST: 8,
+		all() {
+			try {
+				const l = JSON.parse(localStorage.getItem(LAST_KEY) || 'null');
+				return Array.isArray(l) ? l : l && l.k && l.d ? [l] : [];   // one alone: as it was written until 1.3.6.71
+			} catch (e) {
+				return [];
+			}
+		},
+		get(k) {
+			const x = this.all().find((l) => l.k === k);
+			return x && x.d && Array.isArray(x.d.hits) ? x.d : null;
+		},
+		put(k, data) {
+			const open = data.hits.filter((h) => !h.priv);
+			const d = open.length === data.hits.length ? data : Object.assign({}, data, { hits: open, total: Math.max(open.length, (data.total || 0) - (data.hits.length - open.length)) });
+			const l = [{ k, d }].concat(this.all().filter((x) => x.k !== k));
+			for (let n = Math.min(l.length, this.MOST); n > 0; n = n > 1 ? Math.floor(n / 2) : 0) {
+				try {
+					localStorage.setItem(LAST_KEY, JSON.stringify(l.slice(0, n)));
+					return;
+				} catch (e) {
+					// no room: fewer of them
+				}
+			}
+			try {
+				localStorage.removeItem(LAST_KEY);   // private mode, or full: rather none than an old one
+			} catch (e) {
+				// nothing kept
+			}
+		},
+	};
 
 	function lastKey(params) {
 		return JSON.stringify([f.q, f.type, f.folder, f.from, f.to, f.span, f.sort, afield(), album(), favMode(), params || (abl() ? abl().params(f.q) : {})]);
@@ -1801,9 +1832,9 @@
 	/** On opening: the results of last time right away (fresh ones replace them shortly). */
 	function showLast() {
 		try {
-			const last = JSON.parse(localStorage.getItem(LAST_KEY) || 'null');
-			if (last && last.k === lastKey() && last.d && Array.isArray(last.d.hits)) {
-				showResults(last.d, false);
+			const last = lastLists.get(lastKey());
+			if (last) {
+				showResults(last, false);
 				return true;
 			}
 		} catch (e) {

@@ -25,6 +25,7 @@ namespace OCA\Fundus\Service;
  *  3. The background has it ready (freshen()), and works all out once a day – so that nothing small that went wrong stays.
  *  4. A piece is written only when it changed, and into the other of two places (a, b): a request still reading by the old head finds what that head means.
  *     Every piece bears its own mark; one lost or of another writing is noticed, and all is worked out anew.
+ *     It lies on the disk as well (FilingKept, 1.3.6.72): an update or a restart of the server leaves it there, and it is shown at once.
  *  5. What was read, changed or filed by hand a moment ago is right at once all the same: these few entries are worked out alone and laid over the pieces
  *     ("over"). Only the numbers follow with the count.
  * Tests: server/binders_kept.php (the same as from the whole; what is read), ui/ablage_kept.js, ui/ablage_pending.js.
@@ -46,8 +47,9 @@ trait BinderKept {
 	/** All is to be worked out anew, however right it looks (freshen()). */
 	private bool $renew = false;
 
+	/** Not too old, and worked out by the program as it is now (FilingCache::by()). */
 	private function young(array $head): bool {
-		return (int)($head['made'] ?? 0) > time() - self::AGED;
+		return (int)($head['made'] ?? 0) > time() - self::AGED && ($head['by'] ?? '') === FilingCache::by();
 	}
 
 	/** Nothing read or changed since that would have to be looked at once more. */
@@ -224,7 +226,7 @@ trait BinderKept {
 		try {
 			$was = $cache->get('sets-' . md5($uid));
 			$before = is_array($was) && isset($was['ids']) ? $was['ids'] : [];
-			$again = (int)($was['made'] ?? 0) === $made;   // else every piece is written, or it would run out before the head does
+			$again = (int)($was['made'] ?? 0) === $made && ($was['by'] ?? '') === FilingCache::by();   // else every piece is written, or it would run out before the head does
 			$below = self::below($this->nodes($uid) + $virt, $sets);
 			$ids = [];
 			foreach ([self::IN => $inbox] + $sets as $id => $set) {
@@ -243,7 +245,7 @@ trait BinderKept {
 				$ids[$id] = ($old !== '' && $old[0] === 'a' ? 'b' : 'a') . $hash;   // rule 4
 				$cache->set(self::pieceKey($uid, $id, $ids[$id]), ['h' => $hash, 'f' => $f, 'l' => $l], self::KEEP);
 			}
-			$cache->set('sets-' . md5($uid), ['key' => $key, 'parts' => $parts, 'common' => $common, 'n' => $n, 'at' => $at, 'made' => $made, 'ids' => $ids, 'virt' => $virt,
+			$cache->set('sets-' . md5($uid), ['key' => $key, 'parts' => $parts, 'common' => $common, 'by' => FilingCache::by(), 'n' => $n, 'at' => $at, 'made' => $made, 'ids' => $ids, 'virt' => $virt,
 				'seen' => time(), 'touch' => $touch, 'mark' => md5((string)json_encode($ids))], self::KEEP);
 		} catch (\Throwable $e) {
 			// without the cache
@@ -336,7 +338,7 @@ trait BinderKept {
 					continue;
 				}
 				$h = FilingCache::open()->get('sets-' . md5($uid));
-				$this->renew = is_array($h) && (int)($h['made'] ?? 0) < time() - self::RENEW;
+				$this->renew = is_array($h) && ((int)($h['made'] ?? 0) < time() - self::RENEW || !$this->young($h));
 				if (!$this->renew && $this->head($uid) !== null) {
 					continue;
 				}

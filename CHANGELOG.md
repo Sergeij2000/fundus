@@ -3,6 +3,16 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.72 — 2027-01-01
+**Changed**
+- The worked-out filing is kept on the disk as well. After an update or a restart of the server it is there at once; until now Nextcloud emptied its memory with every update and everything was counted anew.
+- An update that changes how things are filed shows the last filing with its numbers and counts behind it.
+- "Filing ›" is there right after the start, also while the filing is being counted.
+- The app keeps the last eight lists for the next start instead of one. The list is there at once, also after looking into the filing or with a private file in it (private files are never kept).
+
+**Fixed**
+- Many documents recognised anew no longer have the whole filing counted again and again: up to 20,000 changed ones are worked out alone (3,000 before).
+
 ## 1.3.6.71 — 2027-01-01
 **Changed**
 - The recipient is who stands above "c/o". An owners' community called by its street ("WEG Sample Street 18") is a name, no address; the long and the short word are one. New word list "Owners' community" in the document recognition.

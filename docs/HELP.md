@@ -514,7 +514,7 @@ The magnifier <img src="icons/find.svg" alt="find" width="18" align="center"> at
 
 The filing sorts your documents by topic, like binders on a shelf. Nothing is moved: the files stay in their Nextcloud folders.
 
-> **No filing yet?** You create the binders once, quickest with Fundus’ proposals. A hint above the list of results takes you there; otherwise you find them in the personal settings under **Proposals**. How to do this is described under [Create your own filing binders](#fh-setup-filing). As long as there are none, the button **Filing ›** is missing. As long as Fundus is still working out the filing after the start, the button is missing; it comes by itself.
+> **No filing yet?** You create the binders once, quickest with Fundus’ proposals. A hint above the list of results takes you there; otherwise you find them in the personal settings under **Proposals**. How to do this is described under [Create your own filing binders](#fh-setup-filing). As long as there are none, the button **Filing ›** is missing. While the filing is worked out for the first time, the button is missing; it comes by itself.
 
 **Filing ›** above the list opens it. The number tells how many documents are in a binder:
 
@@ -530,7 +530,7 @@ Tap a binder to go into it. The search field now searches only in there. The lin
 - **Tabs:** larger binders are divided, for example “Vehicles” into tabs of its own.
 - **After changing a rule:** Fundus counts only the changed binder anew. This usually takes a moment. Until then there are dots instead of the numbers. Tabs and entries then appear by themselves.
 - **Changed something in the settings?** The filing in the app follows by itself, about two seconds after your last entry. In another browser or on another device it does as soon as you return to the app there.
-- **Still counting?** You can go on browsing. Until then Fundus shows the last state and brings it up to date as soon as the filing is worked out.
+- **Still counting?** You can go on browsing. Until then Fundus shows the last state and brings it up to date as soon as the filing is worked out. After an update or a restart of the server, too, the last filing is there at once.
 - **Inbox:** here is what Fundus could not place with certainty.
 
 <a id="fh-place"></a>
