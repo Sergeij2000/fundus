@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.59 — 2027-01-01
+**Fixed**
+- Mac: when Safari’s smart zoom (a double tap on the Magic Mouse or trackpad) had enlarged the app, pinching did not bring it back, only ⌘0 did. While the app is enlarged the pinch is the browser’s again.
+
 ## 1.3.6.58 — 2027-01-01
 **Fixed**
 - After an update that recognises all entries anew, every step of 300 entries threw the whole filing away. With hundreds of thousands of entries the app showed the filing from before the update, or “(0)”, until the very end. Now only entries that changed are looked at again, and papers come first, the newest before the others.

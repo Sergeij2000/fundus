@@ -863,6 +863,8 @@ Das Zahnrad :icon-gear: oben links öffnet die Einstellungen der App:
 | Zoom (nur iPhone und iPad) | alles größer oder kleiner |
 | Position der Liste | links oder rechts vom Dokument |
 
+**Die App steht auf dem Mac plötzlich vergrößert?** Das ist das intelligente Zoomen von Safari: ein Doppeltipp mit einem Finger auf die Magic Mouse oder mit zweien auf das Trackpad. Derselbe Doppeltipp, Zusammenziehen auf dem Trackpad oder ⌘0 stellt die normale Größe her. Abschalten lässt es sich in den Systemeinstellungen unter **Maus** oder **Trackpad**, „Intelligentes Zoomen“.
+
 Die Fundus-Seite in Nextcloud zeigt dieselbe App wie auf dem Handy oder im Browser, nur mit der Leiste von Nextcloud darüber. Sie zeigt sich immer im Thema „Nextcloud“ in den Farben deiner Nextcloud. Hell oder dunkel merkt sie sich getrennt von der App.
 
 **Was Fundus einliest** steht ganz unten unter **Einstellungen in Nextcloud**:

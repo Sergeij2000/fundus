@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.3.6.58';
+	const VERSION = '1.3.6.59';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -3545,7 +3545,9 @@
 	 * with Ctrl) and Ctrl/Cmd + wheel are stopped for the page – heard last, on the window, so the PDF
 	 * and picture viewers still zoom their own content first. The same for same-origin pages in the
 	 * viewer (MiniMark, Nextcloud). iPhone/iPad keep their zoom (settings row, two fingers).
-	 * Not stoppable from a page: Safari's smart zoom (one-finger double tap) – a second double tap undoes it.
+	 * Not stoppable from a page: Safari's smart zoom (a double tap with one finger on the Magic Mouse, with two on a trackpad). It enlarges what is drawn, and as
+	 * every pinch was stopped there was no way back but ⌘0 (1.3.6.59, Jo). So while the page stands enlarged nobody in it gets the pinch, it is the browser's:
+	 * from the beginning of a pinch to its end, also when it reaches the normal size on the way.
 	 */
 	function noPageZoom(w) {
 		if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
@@ -3555,6 +3557,25 @@
 			return;
 		}
 		w.fxNoZoom = true;
+		const large = () => !!window.visualViewport && window.visualViewport.scale > 1.01;
+		let back = false;
+		const leave = (e) => e.stopImmediatePropagation();   // heard first: neither stopped below nor taken by a picture or a PDF
+		w.addEventListener('gesturestart', (e) => {
+			back = large();
+			if (back) {
+				leave(e);
+			}
+		}, true);
+		['gesturechange', 'gestureend'].forEach((n) => w.addEventListener(n, (e) => {
+			if (back) {
+				leave(e);
+			}
+		}, true));
+		w.addEventListener('wheel', (e) => {
+			if (e.ctrlKey && large()) {
+				leave(e);
+			}
+		}, { capture: true, passive: true });
 		['gesturestart', 'gesturechange', 'gestureend'].forEach((n) => w.addEventListener(n, (e) => e.preventDefault(), { passive: false }));
 		w.addEventListener('wheel', (e) => {
 			if (e.ctrlKey || e.metaKey) {

@@ -863,6 +863,8 @@ The gear :icon-gear: at the top left opens the settings of the app:
 | Zoom (iPhone and iPad only) | everything larger or smaller |
 | List position | left or right of the document |
 
+**The app suddenly stands enlarged on the Mac?** That is Safari’s smart zoom: a double tap with one finger on the Magic Mouse, or with two on the trackpad. The same double tap, pinching in on the trackpad or ⌘0 brings back the normal size. It can be switched off in the System Settings under **Mouse** or **Trackpad**, “Smart zoom”.
+
 The Fundus page in Nextcloud shows the same app as on your phone or in the browser, only with Nextcloud’s bar above it. It always wears the theme “Nextcloud” in the colours of your Nextcloud. It remembers light or dark apart from the app.
 
 **Files Fundus reads** is at the very bottom of **Settings in Nextcloud**:
