@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.75 — 2027-01-01
+**Changed**
+- The list of states behind a town belongs to no language. Nothing else is different from 1.3.6.74.
+
 ## 1.3.6.74 — 2027-01-01
 **Changed**
 - The sender is told by what a letterhead is made of, before single words or legal forms are looked at: whose web address stands in it ("Sample" of www.sample.com), else the name above its street and town.
