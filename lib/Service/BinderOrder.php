@@ -493,7 +493,8 @@ trait BinderOrder {
 	 * Words that differ, were it by a letter, are not put together here: that needs more than a likeness. @param array{0:string,1:string} $v
 	 */
 	private function oneSpelling(string $uid, array $v): array {
-		$key = fn (string $n): string => preg_replace('/(?<=\p{L}) (?:' . DocWords::normed('forms') . ')$/u', '', Slots::nameKey($n)) ?? '';   // in capitals the legal form is not told from a word: "SAMPLE GMBH"
+		// "Praxis Dr. med. Meise" and "Dr. Meise" are one (DocWords, 'around')
+		$key = fn (string $n): string => Slots::isDoctor($n) ? '+' . Slots::core(Names::natural($n)) : preg_replace('/(?<=\p{L}) (?:' . DocWords::normed('forms') . ')$/u', '', Slots::nameKey($n)) ?? '';   // in capitals the legal form is not told from a word: "SAMPLE GMBH"
 		if (!isset($this->spelled[$uid])) {
 			$best = [];
 			$rank = fn (string $n): array => [preg_match('/\p{Ll}/u', $n), substr_count($n, '-'), preg_match_all('/(?<!\p{L})\p{Lu}/u', $n)];

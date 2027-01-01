@@ -321,7 +321,7 @@ final class DocWords {
 			'en' => ['Letter', 'Letters']],
 		// ---- names of persons
 		'title' => ['group' => 'person', 'title' => 'Title', 'hint' => 'Before the name; no given name. Capital and small letters count here.', 'case' => true, 'de' => ['Prof', 'Dr', 'Dipl', 'Mag'], 'en' => ['Sir', 'Dame']],
-		'faculty' => ['group' => 'person', 'title' => 'Behind the title', 'hint' => '“Dr. med.”: written without the full stop here.', 'case' => true, 'any' => ['med', 'dent', 'jur', 'phil', 'rer', 'nat', 'pol', 'vet']],
+		'faculty' => ['group' => 'person', 'title' => 'Behind the title', 'hint' => '“Dr. med.”: written without the full stop here.', 'case' => true, 'any' => ['med', 'dent', 'jur', 'phil', 'rer', 'nat', 'pol', 'vet', 'Ing', 'Univ', 'habil']],
 		'small' => ['group' => 'person', 'title' => 'Between given name and family name', 'hint' => '“Sample, Max von” is found under S. Capital and small letters count here.', 'case' => true,
 			'any' => ['von', 'van', 'vom', 'zu', 'zum', 'zur', 'de', 'del', 'della', 'der', 'den', 'di', 'da', 'la', 'le', 'ten', 'ter']],
 		'noperson' => ['group' => 'person', 'title' => 'Never in a person’s name', 'hint' => 'A line with one of these words names nobody.',
@@ -476,7 +476,8 @@ final class DocWords {
 		'number' => ['Numbers', 'If a document has no heading, Fundus puts the number behind one of these words into its title.'],
 	];
 	/** Words that joined after 1.3.6.44, with the version: marked as new until the next update. */
-	public const SINCE = ['kind_invoice' => ['Kaufbeleg' => '1.3.6.60', 'Kassenbon' => '1.3.6.60', 'Kassenbeleg' => '1.3.6.60'], 'kind_insurance' => ['Versicherungsinformationen' => '1.3.6.60'],
+	public const SINCE = ['faculty' => ['Ing' => '1.3.6.63', 'Univ' => '1.3.6.63', 'habil' => '1.3.6.63'],
+		'kind_invoice' => ['Kaufbeleg' => '1.3.6.60', 'Kassenbon' => '1.3.6.60', 'Kassenbeleg' => '1.3.6.60'], 'kind_insurance' => ['Versicherungsinformationen' => '1.3.6.60'],
 		'holder' => ['Depotinhaber' => '1.3.6.45', 'Depotinhaberin' => '1.3.6.45', 'Depotkunde' => '1.3.6.45', 'Custody account holder' => '1.3.6.45', 'Securities account holder' => '1.3.6.45']];
 	/** Whoever is printed as this holds a bank account or a card: such a paper is a statement (PaperRoles, rule 1). A securities account's is not. */
 	public const OF_ACCOUNT = ['Kontoinhaber', 'Karteninhaber', 'Account holder', 'Card holder'];

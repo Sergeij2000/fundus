@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.63 — 2027-01-01
+**Fixed**
+- Senders no longer end behind a title: "Praxis Dr. med. Meise" was kept as "Praxis Dr. med". The same for law firms, notaries and engineers. Two doctors of one practice are both named.
+- On letters with the name in the line below "Praxis Dr. med." the two lines are read together. A title without any name is no sender.
+- "Praxis Dr. med. Meise", "Praxis Dr. Meise" and "Dr. med. Meise" have one tab.
+
 ## 1.3.6.62 — 2027-01-01
 **Added**
 - Senders misread from a scan ("Musikschu1e Lerche") are filed with the right one by themselves. Two things have to come together: the spelling is almost the same, and an IBAN, phone number, tax number or web address on the documents of both is the same. Numbers that other senders have on their papers, too, such as your own IBAN, do not count. Persons are never put together.
