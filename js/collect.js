@@ -6376,6 +6376,35 @@
 		} catch (e) {
 			// no storage: the first look waits for the server
 		}
+		/*
+		 * "Filing ›" is not there as long as the filing is being worked out after the app was opened (1.3.6.58, Jo: it showed "(0)" and nothing came of it). Two say so:
+		 * the progress (working()) and the filing's own first answer, "pending" with no earlier numbers. Once it has been there it stays for this visit: a count
+		 * in between – a rule changed, new mail – has the last numbers to show. How it was is remembered, so that it does not flash up when opened again.
+		 */
+		const BUSY_KEY = 'fundus-ablage-busy';
+		const busy = { by: false, bare: false, answered: false, was: false, settled: false };
+		try {
+			busy.was = localStorage.getItem(BUSY_KEY) === '1';
+		} catch (e) {
+			// not remembered: it may be there for a moment
+		}
+		const hidden = () => !busy.settled && (busy.by || busy.bare || busy.was);
+		const busyNow = (now) => {
+			const before = hidden();
+			Object.assign(busy, now);
+			if (now.by !== undefined || now.bare !== undefined) {
+				busy.was = busy.was && !(busy.answered && !busy.by && !busy.bare);
+			}
+			busy.settled = busy.settled || (busy.answered && !busy.by && !busy.bare);
+			try {
+				localStorage.setItem(BUSY_KEY, hidden() ? '1' : '');
+			} catch (e) {
+				// as above
+			}
+			if (hidden() !== before && o.redrawLine) {
+				setTimeout(() => o.redrawLine(), 0);
+			}
+		};
 		// whether the user has filing binders at all (1.2.7.38, Jo): without any, "Filing ›" is not shown – it would only
 		// lead to the inbox; null: not known yet (first visit), shown until the server says
 		const hasBinders = () => {
@@ -6827,7 +6856,7 @@
 			/** The line above the list: "Filing ›" in front of the count, or "←" and the way. */
 			line(countEl, total) {
 				const wrap = el('span', 'fx-abl-line');
-				if (way === null && hasBinders() === false) {
+				if (way === null && (hasBinders() === false || hidden())) {
 					countEl.classList.add('fx-abl-counttext');
 					wrap.classList.add('fx-abl-none');
 					wrap.append(countEl);
@@ -7108,6 +7137,12 @@
 					requestAnimationFrame(put);
 				}
 			},
+			/** The progress says whether the filing is being worked out (js/app 10-changes.js). */
+			working(on) {
+				if (on !== busy.by) {
+					busyNow({ by: on });
+				}
+			},
 			/** Fetched quietly once the list is there: a tap on "Filing ›" shows at once. */
 			prefetch() {
 				if (!prefetched) {
@@ -7138,6 +7173,7 @@
 				if (mine !== asked) {
 					return;
 				}
+				busyNow({ bare: !!r.pending && !r.old, answered: true });
 				if (r.pending) {   // still being worked out: the names are known, the numbers in a while (1.3.5.5)
 					clearTimeout(soon);
 					if (sore <= 7) {

@@ -2289,35 +2289,44 @@ class IndexStore {
 
 	/**
 	 * Type and sender for the entries read before 1.2.6.37 (and anew when DocTypes::RULE changes), from
-	 * the stored texts, in steps of 300 – no file read again. Manual rows stay.
+	 * the stored texts, in steps of 300 – no file read again. Manual rows stay. Papers first, the newest before the others (1.3.6.58, Jo: after an update his papers
+	 * stood where they were for hours, behind hundreds of thousands of pictures): 'class_at' is "pass:the last file id", pass 0 papers, 1 all else.
 	 * @return int|null entries done; null = all are done
 	 */
 	public function fillClasses(float $deadline): ?int {
 		// the rules and the admin's list (1.2.6.38): a change – all anew
 		if ($this->config->getAppValue('fundus', 'class_rule', '') !== self::classRule()) {
 			$this->config->deleteAppValue('fundus', 'class_last');
+			$this->config->deleteAppValue('fundus', 'class_at');
 			$this->config->deleteAppValue('fundus', 'class_done');
 			$this->config->setAppValue('fundus', 'class_rule', self::classRule());
 		}
 		if ($this->config->getAppValue('fundus', 'class_done', '') === '1') {
 			return null;
 		}
-		$last = (int)$this->config->getAppValue('fundus', 'class_last', '0');
+		[$pass, $last] = $this->classAt();
 		$done = 0;
 		while (microtime(true) < $deadline) {   // commits: one per step of some hundred entries, one for how far it is
 			$qb = $this->db->getQueryBuilder();
 			$qb->select('file_id', 'path', 'name', 'title', 'mimetype', 'kind', 'note', 'content')->from('fundus_docs')
-				->where($qb->expr()->gt('file_id', $qb->createNamedParameter($last, IQueryBuilder::PARAM_INT)))
-				->orderBy('file_id')->setMaxResults(300);
+				->where($this->inClassPass($qb, $pass, $last))->orderBy('file_id', 'DESC')->setMaxResults(300);
 			$r = $qb->executeQuery();
 			$rows = $r->fetchAll();
 			$r->closeCursor();
+			if ($rows === [] && $pass === 0) {
+				[$pass, $last] = [1, PHP_INT_MAX];
+				$this->config->setAppValue('fundus', 'class_at', $pass . ':' . $last);
+				continue;
+			}
 			if ($rows === []) {
 				$this->config->setAppValue('fundus', 'class_done', '1');
 				return $done > 0 ? $done : null;
 			}
-			$pages = $this->paper()->pagesOf(array_map('intval', array_column($rows, 'file_id')));
-			OneCommit::run($this->db, function () use ($rows, $pages, &$last): void {
+			$ids = array_map('intval', array_column($rows, 'file_id'));
+			$pages = $this->paper()->pagesOf($ids);
+			$was = $this->classesOf($ids);
+			$moved = [];
+			OneCommit::run($this->db, function () use ($rows, $pages, &$last, &$moved): void {
 				foreach ($rows as $row) {
 					// a stored title that says nothing ("Microsoft Word - 00012345.docx") goes, a cleaned one stays (1.2.6.45)
 					if ($row['title'] !== null && $row['title'] !== '' && in_array((string)$row['kind'], ['pdf', 'office'], true)
@@ -2327,15 +2336,41 @@ class IndexStore {
 						$qb->update('fundus_docs')->set('title', $qb->createNamedParameter($useful, $useful === null ? IQueryBuilder::PARAM_NULL : IQueryBuilder::PARAM_STR))
 							->where($qb->expr()->eq('file_id', $qb->createNamedParameter((int)$row['file_id'], IQueryBuilder::PARAM_INT)))->executeStatement();
 					}
-					$this->settle($row, self::textOf($row['content']), $pages[(int)$row['file_id']] ?? null);
+					$this->settle($row, self::textOf($row['content']), $pages[(int)$row['file_id']] ?? null, $changed);
 					$last = (int)$row['file_id'];
+					if ($changed) {
+						$moved[$last] = $last;
+					}
 				}
 			});
-			$this->classChanged();   // types worked out anew: the filing's kept counts too; once per step, not per entry
+			// Only those that are something else now, and they alone are looked at again (1.3.6.58). Until then every step of 300 threw the whole filing away: with
+			// 366,000 entries 1,200 times, one count after the other, and until the end the app showed the filing from before the update, or nothing.
+			$now = $this->classesOf($ids);
+			foreach ($ids as $id) {
+				if (($was[$id] ?? ['', '']) !== ($now[$id] ?? ['', ''])) {
+					$moved[$id] = $id;
+				}
+			}
+			$this->touched(array_values($moved));
 			$done += count($rows);
-			$this->config->setAppValue('fundus', 'class_last', (string)$last);
+			$this->config->setAppValue('fundus', 'class_at', $pass . ':' . $last);
 		}
 		return $done;
+	}
+
+	/** @return array{0:int,1:int} the pass and the last entry done in it */
+	private function classAt(): array {
+		$at = explode(':', $this->config->getAppValue('fundus', 'class_at', ''));
+		return count($at) === 2 ? [(int)$at[0], (int)$at[1]] : [0, PHP_INT_MAX];
+	}
+
+	/** What a pass still has before it: papers, or all else. */
+	private function inClassPass(IQueryBuilder $qb, int $pass, int $last): \OCP\DB\QueryBuilder\ICompositeExpression {
+		$x = $qb->expr();
+		$papers = $qb->createNamedParameter(['pdf', 'office'], IQueryBuilder::PARAM_STR_ARRAY);
+		return $x->andX($x->lt('file_id', $qb->createNamedParameter($last, IQueryBuilder::PARAM_INT)),
+			$x->gt('file_id', $qb->createNamedParameter((int)$this->config->getAppValue('fundus', 'class_last', '-1'), IQueryBuilder::PARAM_INT)),   // done by a version before, which went upwards
+			$pass === 0 ? $x->in('kind', $papers) : $x->orX($x->notIn('kind', $papers), $x->isNull('kind')));
 	}
 
 	/** The word printed before the recipient of this entry, as it stands there (PaperRoles::wordOf()); '' when none told him. */
@@ -2383,9 +2418,10 @@ class IndexStore {
 		if ($this->config->getAppValue('fundus', 'class_done', '') === '1') {
 			return 0;
 		}
+		[$pass, $last] = $this->classAt();
 		$qb = $this->db->getQueryBuilder();
 		$qb->select($qb->func()->count('*', 'cnt'))->from('fundus_docs')
-			->where($qb->expr()->gt('file_id', $qb->createNamedParameter((int)$this->config->getAppValue('fundus', 'class_last', '0'), IQueryBuilder::PARAM_INT)));
+			->where($pass === 0 ? $qb->expr()->orX($this->inClassPass($qb, 0, $last), $this->inClassPass($qb, 1, PHP_INT_MAX)) : $this->inClassPass($qb, 1, $last));
 		if ($owner !== null) {
 			$qb->andWhere($qb->expr()->eq('owner', $qb->createNamedParameter($owner)));
 		}

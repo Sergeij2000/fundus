@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.3.6.57';
+	const VERSION = '1.3.6.58';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -8131,6 +8131,9 @@
 		const oc = s.ocr || null;      // PDFs waiting for text recognition (1.1.1.73): the fifth row
 		const ml = s.mail || null;     // mails being indexed (1.1.1.120): the sixth row
 		const fb = s.filingCalc || null;   // the filing being worked out (1.2.7.45)
+		if (abl()) {
+			abl().working(!!fb);   // "Filing ›" comes when it is done
+		}
 		const sv = s.stills || null;   // stills of videos being made (1.2.7.83, Jo)
 		const pv = s.previews || null;   // occ fundus:previews at work (1.3.1.5, Jo)
 		window.FundusStills.look(sv);   // … and those just made into the list

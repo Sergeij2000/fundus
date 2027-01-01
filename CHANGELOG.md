@@ -3,6 +3,14 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.58 — 2027-01-01
+**Fixed**
+- After an update that recognises all entries anew, every step of 300 entries threw the whole filing away. With hundreds of thousands of entries the app showed the filing from before the update, or “(0)”, until the very end. Now only entries that changed are looked at again, and papers come first, the newest before the others.
+- Clips: tables from Datawrapper were missing when the page gave their address without a version, or had them in a box called “widget”. They are taken over with their own title; curves of many points come as a picture.
+
+**Changed**
+- The button “Filing ›” is hidden as long as the filing is being worked out after the start, and comes by itself.
+
 ## 1.3.6.57 — 2027-01-01
 **New**
 - Filing, “Comes in”: “+ Alias …” stands right behind every name in the lines now – recipient, sender, doctor, bank and levels of your own. One tap, choose the other spelling, and one line holds both. A separate “or” line for the same spelling goes away by itself.

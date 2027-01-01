@@ -23,6 +23,7 @@ class PageConverter {
 
 	/** At most this many embedded tables are loaded per page. */
 	private const MAX_TABLES = 12;
+	private const MAX_ROWS = 80;   // of a table taken over from Datawrapper; more are the points of a curve
 
 	public static function available(): bool {
 		return class_exists(\fivefilters\Readability\Readability::class)
@@ -1315,17 +1316,28 @@ class PageConverter {
 			}
 			$seen[$m[1]] = true;
 			$n++;
+			[$ver, $page] = self::chartNow($m[1], $m[2] ?? '');
 			try {
-				$csv = (string)(self::$fetchText)('https://datawrapper.dwcdn.net/' . $m[1] . '/' . ($m[2] ?? '1') . '/dataset.csv');
+				$csv = (string)(self::$fetchText)('https://datawrapper.dwcdn.net/' . $m[1] . '/' . $ver . '/dataset.csv');
 			} catch (\Throwable $e) {
-				continue;   // the frame goes as before
+				$csv = '';
 			}
 			$rows = self::csvRows($csv);
-			if (count($rows) < 2) {
-				continue;
+			$title = trim(html_entity_decode($f->getAttribute('data-title') ?: $f->getAttribute('title'), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+			if ($title === '' || preg_match('/^(?:datawrapper|chart|table|embed|iframe)$/i', $title)) {
+				$title = preg_match('#<title[^>]*>(.*?)</title>#is', $page, $t) ? trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($t[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8')) ?? '') : '';
 			}
 			$wrap = $doc->createElement('div');
-			$title = trim(html_entity_decode($f->getAttribute('data-title') ?: $f->getAttribute('title'), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+			if (count($rows) < 2 || count($rows) > self::MAX_ROWS) {   // a line of a thousand points is a drawing: its picture, title and source are in it
+				$img = $doc->createElement('img');
+				$img->setAttribute('src', 'https://datawrapper.dwcdn.net/' . $m[1] . '/full.png');
+				$img->setAttribute('alt', $title);
+				$fig = $doc->createElement('figure');
+				$fig->appendChild($img);
+				$wrap->appendChild($fig);
+				self::inPlaceOf($f, $wrap);
+				continue;
+			}
 			if ($title !== '') {
 				$pEl = $doc->createElement('p');
 				$st = $doc->createElement('strong');
@@ -1355,17 +1367,49 @@ class PageConverter {
 			}
 			$table->appendChild($body);
 			$wrap->appendChild($table);
-			// The frame often waits behind a consent box ("Empfohlener redaktioneller Inhalt", heise:
-			// <a-opt-in>…<noscript><iframe>) – the table takes the place of the whole box
-			$target = $f;
-			for ($p = $f->parentNode; $p instanceof \DOMElement && strtolower($p->tagName) !== 'body'; $p = $p->parentNode) {
-				$pt = strtolower($p->tagName);
-				if ($pt === 'noscript' || str_contains($pt, 'opt-in') || preg_match('/(^|[\s_-])(opt-?in|consent|embed-consent)([\s_-]|$)/i', $p->getAttribute('class'))) {
-					$target = $p;
-				}
-			}
-			$target->parentNode?->replaceChild($wrap, $target);
+			self::inPlaceOf($f, $wrap);
 		}
+	}
+
+	/** The frame often waits behind a consent box ("Empfohlener redaktioneller Inhalt", heise: <a-opt-in>…<noscript><iframe>): $new takes the place of the whole box. */
+	private static function inPlaceOf(\DOMElement $f, \DOMElement $new): void {
+		$target = $f;
+		for ($p = $f->parentNode; $p instanceof \DOMElement && strtolower($p->tagName) !== 'body'; $p = $p->parentNode) {
+			$pt = strtolower($p->tagName);
+			if ($pt === 'noscript' || str_contains($pt, 'opt-in') || preg_match('/(^|[\s_-])(opt-?in|consent|embed-consent)([\s_-]|$)/i', $p->getAttribute('class'))) {
+				$target = $p;
+			}
+		}
+		// boxes around it that hold nothing else go with it: one is called "widget" (n-tv), and the search for the article throws such away with all there is in it
+		for ($p = $target->parentNode; $p instanceof \DOMElement && in_array(strtolower($p->tagName), ['div', 'figure', 'section', 'aside', 'span'], true); $p = $p->parentNode) {
+			$media = fn (string $in): int => (new \DOMXPath($p->ownerDocument))->query($in . 'img|' . $in . 'iframe|' . $in . 'video', $in === './/' ? $p : $target)->length;
+			if (trim($p->textContent) !== trim($target->textContent) || $media('.//') > $media('descendant-or-self::')) {
+				break;
+			}
+			$target = $p;
+		}
+		$target->parentNode?->replaceChild($new, $target);
+	}
+
+	/**
+	 * A Datawrapper address may leave out the version (n-tv, 1.3.6.58, Jo: the table was missing in the clip): then the page there leads on to the one of now – by a
+	 * line in its head, which no client follows. Assuming version 1 instead fetched nothing. @return array{0:string,1:string} the version, and the chart's page
+	 */
+	private static function chartNow(string $id, string $ver): array {
+		$at = 'https://datawrapper.dwcdn.net/' . $id . '/';
+		$get = function (string $u): string {
+			try {
+				return (string)(self::$fetchText)($u);
+			} catch (\Throwable $e) {
+				return '';
+			}
+		};
+		$page = '';
+		if ($ver === '') {
+			$page = $get($at);
+			$ver = preg_match('#' . $id . '\\\\?/(\d+)(?!\d)#', $page, $m) || preg_match('#(?:url=|href\s*=\s*["\'])(?:\./|\.\./)?(\d+)/#i', $page, $m) || preg_match('/publicVersion\W{1,6}(\d+)/', $page, $m) ? $m[1] : '1';
+		}
+		return [$ver, stripos($page, '<title') !== false && stripos($page, 'http-equiv="refresh"') === false ? $page : $get($at . $ver . '/')];
 	}
 
 	/**
