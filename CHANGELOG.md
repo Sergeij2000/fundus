@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.76 — 2027-01-01
+**New**
+- `occ fundus:sample <user>` writes a mixture of documents (first page as text, no files, nothing private) to check the recognition with. It only reads.
+
 ## 1.3.6.75 — 2027-01-01
 **Changed**
 - The list of states behind a town belongs to no language. Nothing else is different from 1.3.6.74.
