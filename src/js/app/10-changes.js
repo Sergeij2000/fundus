@@ -14,6 +14,9 @@
 			// the filing changed in another browser or on another device (THE LISTS FOLLOW BY THEMSELVES in js/ask 00-ask.js)
 			const other = changes.f !== null && !!r.f && r.f !== changes.f;
 			changes.f = r.f || null;
+			if (r.f) {
+				window.FundusFiling.know(r.f !== 'off');
+			}
 			if (other) {
 				window.FundusFiling.heard();
 			}
@@ -68,6 +71,9 @@
 			sp.textContent = s.space ? s.space.text : '';
 			sp.classList.toggle('fa-space-critical', !!s.space && s.space.level === 'critical');
 			softShow(sp, !!s.space);
+		}
+		if (s.filing && typeof s.filing.on === 'boolean' && !given) {   // (given: kept from when the page was made)
+			window.FundusFiling.know(s.filing.on);
 		}
 		window.FundusFilingOffer($('fa-offer'), s, {
 			tr,

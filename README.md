@@ -19,7 +19,7 @@ Every step with a picture, no previous knowledge needed. For your phone, the fil
 ## What you do with Fundus
 
 - **Search:** in PDFs, office files, notes, photos, music and, if you like, your e-mails. In scanned letters too, once you set up [text recognition](docs/QUICKSTART.md#ocr).
-- **Let it file your papers:** Fundus recognises invoices, contracts and much more and sorts them into binders. Nothing is moved.
+- **Let it file your papers:** Fundus recognises invoices, contracts and much more and sorts them into binders. Nothing is moved. Still experimental: you switch it on in the settings.
 - **Look at everything:** documents, photos, videos and mails open right in Fundus. For music there is a player.
 - **Collect:** put web pages, notes and photos into your Nextcloud with one click.
 - **Write:** notes with headings, checklists, tables and pictures, in the built-in editor MiniMark. It also turns Word and PDF files into notes you can edit.
@@ -41,6 +41,6 @@ The [help with pictures](docs/HELP.md) shows everything Fundus can do. In Fundus
 
 ---
 
-<sub>Version 1.3.6.85 · for Nextcloud 33 to 35 with PHP 8.1 or newer · free and open source ([AGPL-3.0](LICENSE))<br>
+<sub>Version 1.3.6.86 · for Nextcloud 33 to 35 with PHP 8.1 or newer · free and open source ([AGPL-3.0](LICENSE))<br>
 [Changes](CHANGELOG.md) · [Installation for advanced users](docs/INSTALL.md) · [Security](SECURITY.md) · [For developers](docs/DEVELOPMENT.md)<br>
 By Jo Fabry · [jofabry.de](https://jofabry.de/index.html?project=projekt-fundus) · made with the help of Anthropic Claude</sub>

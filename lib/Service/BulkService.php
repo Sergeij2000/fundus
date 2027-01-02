@@ -248,8 +248,9 @@ class BulkService {
 		}
 		arsort($by);
 		$marked = $this->privacy->on($uid) ? $this->privacy->marked($uid) : [];
-		return $out + ['places' => array_map(fn ($p, $n) => ['path' => (string)$p, 'n' => $n], array_keys($by), $by), 'unfiled' => $none,
-			'nodes' => $this->binders->tree($uid), 'recent' => $this->binders->recent($uid),
+		$filing = FilingSwitch::on($uid);
+		return $out + ['places' => array_map(fn ($p, $n) => ['path' => (string)$p, 'n' => $n], array_keys($by), $by), 'unfiled' => $filing ? $none : 0,
+			'nodes' => $filing ? $this->binders->tree($uid) : [], 'recent' => $filing ? $this->binders->recent($uid) : [],
 			'private' => ['on' => $this->privacy->on($uid), 'n' => count(array_filter($out['ids'], fn ($i) => isset($marked[$i])))]];
 	}
 

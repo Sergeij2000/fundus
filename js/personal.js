@@ -293,7 +293,7 @@
 		privateStart();
 		netStart();
 		mailStart();
-		binderStart();
+		filingSwitch();
 		const root = document.getElementById('fundus-my-ocr');
 		if (!root) {
 			return;
@@ -999,6 +999,38 @@
 				// next time
 			}
 		}, 30000);
+	}
+
+	/** Filing (experimental): on or off (lib/Service/FilingSwitch.php). Off, the editor is neither shown nor asked for. */
+	function filingSwitch() {
+		const box = document.getElementById('fundus-filing-on');
+		const root = document.getElementById('fundus-binders');
+		if (!box || !root) {
+			return;
+		}
+		const say = document.getElementById('fundus-filing-msg');
+		let begun = false;
+		const show = () => {
+			root.hidden = !box.checked;
+			if (box.checked && !begun) {
+				begun = true;
+				binderStart();
+			}
+		};
+		show();
+		box.addEventListener('change', async () => {
+			box.disabled = true;
+			say.textContent = '';
+			try {
+				await request('POST', '/api/binders/on', { on: box.checked });
+				show();
+				window.FundusFiling.switched(box.checked);
+			} catch (e) {
+				box.checked = !box.checked;   // not switched: as it was
+				say.textContent = e.message;
+			}
+			box.disabled = false;
+		});
 	}
 
 	/*

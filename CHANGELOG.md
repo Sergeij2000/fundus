@@ -3,6 +3,13 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.86 — 2027-01-02
+**Filing (experimental), to be switched on**
+- The filing is switched on and off in the personal settings of Fundus: "Filing (experimental)". For new users it is off at first. Whoever has filing binders keeps them, and the filing stays on.
+- Switched off, nothing of it is shown any more: no "Filing" above the list, no "File away", no "File a folder", no places on the cards and in the properties. Binders, rules and what was filed by hand stay stored.
+- An app standing open follows the switch by itself.
+- The private area works without the filing, too: unlocked, "Private" stands above the list.
+
 ## 1.3.6.85 — 2027-01-02
 **No change to one tab takes documents from another**
 - A binder without a rule of its own whose tabs each have one: when a tab of another company was merged into it, or a rule entered there, all its tabs held only what fitted both, mostly nothing, and their documents were back in the inbox. Tabs that decided for themselves go on doing so now.

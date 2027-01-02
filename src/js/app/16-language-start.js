@@ -1231,7 +1231,7 @@
 			if (!collect) {
 				return;
 			}
-			const at = abl() && abl().filingTarget();
+			const at = window.FundusFiling.on() && abl() && abl().filingTarget();
 			collect.open(at ? { kind: 'file', keepKind: false, target: at.id } : undefined);
 		});
 		// Bookmarklet: set-up sheet (account menu); the link itself only works on other pages

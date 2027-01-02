@@ -132,7 +132,9 @@ In the section **AI** you can keep a connection to an AI, on the internet or in 
 
 ### Step 6: Create your own filing binders
 
-From here on every user sets up their own. Once Fundus has read all files and there are no filing binders yet, a hint above the list of results reminds you:
+From here on every user sets up their own. The filing is still **experimental** and therefore switched off at first. Switch it on at profile picture → **Settings** → **Fundus** (under “Personal”) → **Filing (experimental)** → **switch on**. For those who have filing binders already it is on.
+
+Once Fundus has read all files and there are no filing binders yet, a hint above the list of results reminds you:
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-setup-offer-dark.webp"><img src="../img/help/en-setup-offer-light.webp" alt="The hint at the proposals" width="50%"></picture>
 
@@ -515,7 +517,9 @@ The magnifier <img src="icons/find.svg" alt="find" width="18" align="center"> at
 
 The filing sorts your documents by topic, like binders on a shelf. Nothing is moved: the files stay in their Nextcloud folders.
 
-> **No filing yet?** You create the binders once, quickest with Fundus’ proposals. A hint above the list of results takes you there; otherwise you find them in the personal settings under **Proposals**. How to do this is described under [Create your own filing binders](#fh-setup-filing). As long as there are none, the button **Filing ›** is missing. While the filing is worked out for the first time, the button is missing; it comes by itself.
+> **No filing to be seen?** It is still experimental and can be switched on and off in the personal settings of Fundus: **Filing (experimental)** → **switch on**. Switched off, everything that belongs to it is missing: **Filing ›**, **File away**, **File a folder** and the places on the cards. Your binders and rules stay stored. The binder [Private](#fh-private) appears on unlocking all the same.
+
+> **No filing binders yet?** You create them once, quickest with Fundus’ proposals. A hint above the list of results takes you there; otherwise you find them in the personal settings under **Proposals**. How to do this is described under [Create your own filing binders](#fh-setup-filing). As long as there are none, the button **Filing ›** is missing. While the filing is worked out for the first time, the button is missing; it comes by itself.
 
 **Filing ›** above the list opens it. The number tells how many documents are in a binder:
 

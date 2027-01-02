@@ -169,6 +169,7 @@ class PageController extends Controller {
 			'insta360' => $uid !== '' && $this->has360(),
 			// its own lean page (insta360viewer 3.1.7, 1.2.7.76): shown in the app's viewer without the Files page around it
 			'insta360embed' => $uid !== '' ? $this->embed360() : '',
+			'filing' => $uid !== '' && \OCA\Fundus\Service\FilingSwitch::on($uid),
 			'filterDefault' => $uid !== '' ? (string)json_encode(\OCP\Server::get(\OCA\Fundus\Service\FilterDefault::class)->get($uid)) : 'null',
 			'filterPresets' => $uid !== '' ? (string)json_encode(\OCP\Server::get(\OCA\Fundus\Service\FilterDefault::class)->presets($uid)) : '[]',
 		], TemplateResponse::RENDER_AS_BLANK);

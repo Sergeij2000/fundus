@@ -232,7 +232,9 @@
 				l.append(future, document.createTextNode(' ' + tr('Documents to come in this folder (and its subfolders) too')));
 				box.appendChild(l);
 			}
-			fields.append(pr, box);
+			if (window.FundusFiling.on()) {
+				fields.append(pr, box);
+			}
 			if (!o.file) {
 				const list = el('datalist');
 				list.id = nm + '-s';

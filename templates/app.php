@@ -87,6 +87,7 @@ html { background: #242424; }
 	data-status="<?php p($_['initialStatus']); ?>"
 	data-lang="<?php p($_['lang'] ?? 'de'); ?>"
 	data-lang-choice="<?php p($_['langChoice'] ?? 'auto'); ?>"
+	data-filing="<?php p(($_['filing'] ?? true) ? '1' : '0'); ?>"
 	data-filter-default="<?php p($_['filterDefault'] ?? 'null'); ?>" data-filter-presets="<?php p($_['filterPresets'] ?? '[]'); ?>"
 	data-geocode="<?php p(!empty($_['geocode']) ? '1' : '0'); ?>"
 	data-covers="<?php p(!empty($_['covers']) ? '1' : '0'); ?>"

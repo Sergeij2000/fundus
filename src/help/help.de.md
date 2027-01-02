@@ -103,7 +103,9 @@ Im Abschnitt **KI** kannst du eine Verbindung zu einer KI hinterlegen, im Intern
 
 ### Schritt 6: Die eigenen Ablageordner anlegen {#fh-setup-filing}
 
-Ab hier richtet jeder Benutzer für sich ein. Sobald Fundus alle Dateien eingelesen hat und es noch keine Ablageordner gibt, erinnert ein Hinweis über der Trefferliste daran:
+Ab hier richtet jeder Benutzer für sich ein. Die Ablage ist noch **experimentell** und deshalb zuerst ausgeschaltet. Schalte sie ein unter Profilbild → **Einstellungen** → **Fundus** (unter „Persönlich“) → **Ablage (experimentell)** → **einschalten**. Wer schon Ablageordner hat, bei dem ist sie an.
+
+Sobald Fundus alle Dateien eingelesen hat und es noch keine Ablageordner gibt, erinnert ein Hinweis über der Trefferliste daran:
 
 ![Der Hinweis auf die Vorschläge](setup-offer 50%)
 
@@ -458,7 +460,9 @@ Die Lupe :icon-find: oben sucht nur im geöffneten Dokument. Am Computer geht da
 
 Die Ablage ordnet deine Dokumente nach Themen, wie Aktenordner im Regal. Verschoben wird dabei nichts: Die Dateien bleiben in ihren Nextcloud-Ordnern.
 
-> **Noch keine Ablage?** Ablageordner legst du einmal an, am schnellsten mit den Vorschlägen von Fundus. Ein Hinweis über der Trefferliste führt dorthin, sonst findest du sie in den persönlichen Einstellungen unter **Vorschläge**. Wie das geht, steht unter [Die eigenen Ablageordner anlegen](#fh-setup-filing). Solange es keine gibt, fehlt der Knopf **Ablage ›**. Wird die Ablage zum ersten Mal berechnet, fehlt der Knopf bis dahin; er kommt von selbst.
+> **Ablage nicht zu sehen?** Sie ist noch experimentell und lässt sich in den persönlichen Einstellungen von Fundus ein- und ausschalten: **Ablage (experimentell)** → **einschalten**. Ausgeschaltet fehlt alles, was zu ihr gehört: **Ablage ›**, **Ablegen**, **Ordner einordnen** und die Ablageorte auf den Karten. Deine Ordner und Regeln bleiben gespeichert. Der Ordner [Privat](#fh-private) erscheint beim Entsperren trotzdem.
+
+> **Noch keine Ablageordner?** Sie legst du einmal an, am schnellsten mit den Vorschlägen von Fundus. Ein Hinweis über der Trefferliste führt dorthin, sonst findest du sie in den persönlichen Einstellungen unter **Vorschläge**. Wie das geht, steht unter [Die eigenen Ablageordner anlegen](#fh-setup-filing). Solange es keine gibt, fehlt der Knopf **Ablage ›**. Wird die Ablage zum ersten Mal berechnet, fehlt der Knopf bis dahin; er kommt von selbst.
 
 **Ablage ›** über der Liste öffnet sie. Die Zahl sagt, wie viele Dokumente in einem Ablageordner liegen:
 

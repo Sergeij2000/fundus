@@ -19,7 +19,7 @@ Jeder Schritt mit Bild, ganz ohne Vorkenntnisse. Auch für das Handy, die Ablage
 ## Was du mit Fundus machst
 
 - **Suchen:** in PDFs, Office-Dateien, Notizen, Fotos, Musik und auf Wunsch in deinen E-Mails. Auch in eingescannten Briefen, wenn du die [Texterkennung](docs/QUICKSTART.de.md#ocr) einrichtest.
-- **Ordnen lassen:** Fundus erkennt Rechnungen, Verträge und vieles mehr und sortiert sie in Ablageordner. Verschoben wird nichts.
+- **Ordnen lassen:** Fundus erkennt Rechnungen, Verträge und vieles mehr und sortiert sie in Ablageordner. Verschoben wird nichts. Noch experimentell: Du schaltest es in den Einstellungen ein.
 - **Ansehen:** Dokumente, Fotos, Videos und Mails öffnen sich direkt in Fundus. Für Musik gibt es einen Player.
 - **Sammeln:** Webseiten, Notizen und Fotos mit einem Klick in deine Nextcloud legen.
 - **Schreiben:** Notizen mit Überschriften, Checklisten, Tabellen und Bildern, im eingebauten Editor MiniMark. Er macht auch aus Word- und PDF-Dateien bearbeitbare Notizen.
@@ -41,6 +41,6 @@ Alles, was Fundus kann, zeigt die [Hilfe mit Bildern](docs/HILFE.md). In Fundus 
 
 ---
 
-<sub>Version 1.3.6.85 · für Nextcloud 33 bis 35 mit PHP 8.1 oder neuer · kostenlos und quelloffen ([AGPL-3.0](LICENSE))<br>
+<sub>Version 1.3.6.86 · für Nextcloud 33 bis 35 mit PHP 8.1 oder neuer · kostenlos und quelloffen ([AGPL-3.0](LICENSE))<br>
 [Änderungen](CHANGELOG.md) · [Installation für Fortgeschrittene](docs/INSTALLATION.md) · [Sicherheit](SECURITY.md) · [Für Entwickler](docs/DEVELOPMENT.md)<br>
 Von Jo Fabry · [jofabry.de](https://jofabry.de/index.html?project=projekt-fundus) · entstanden mit Hilfe von Anthropic Claude</sub>

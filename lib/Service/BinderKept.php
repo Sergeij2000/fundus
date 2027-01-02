@@ -334,7 +334,7 @@ trait BinderKept {
 		try {
 			foreach ($uids as $uid) {
 				$this->setsOf = $this->nodesOf = [];   // one user's filing in memory at a time
-				if ($this->nodes($uid) === []) {
+				if (!FilingSwitch::on($uid) || $this->nodes($uid) === []) {
 					continue;
 				}
 				$h = FilingCache::open()->get('sets-' . md5($uid));

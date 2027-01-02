@@ -415,10 +415,21 @@
 	const heard = [];
 	/* info: what was moved here, { n, name, path } or { text } – said by the app in a toast (1.3.6.20); null: only changed; { away: true }: in another window */
 	const tell = (info) => heard.forEach((fn) => fn(info || null));
+	/*
+	 * Filing (experimental), on or off (1.3.6.86; the rules: lib/Service/FilingSwitch.php). Every place that shows something of the filing asks on() when it
+	 * is opened or drawn, never once at the start: it can be switched while the app stands open. Who hears of it – another window, the server – says so with
+	 * know(); the lists then follow as with every change.
+	 */
+	let on = !(document.body && document.body.dataset.filing === '0');
 	let ch = null;
 	try {
 		ch = new BroadcastChannel(NAME);
-		ch.onmessage = () => tell({ away: true });
+		ch.onmessage = (e) => {
+			if (e.data && typeof e.data.on === 'boolean') {
+				on = e.data.on;
+			}
+			tell({ away: true });
+		};
 	} catch (e) {
 		ch = null;   // an old browser: only this window hears it
 	}
@@ -432,6 +443,22 @@
 	document.addEventListener('keydown', () => timer && window.FundusFiling.soon(), true);
 	window.addEventListener('pagehide', () => timer && now());
 	window.FundusFiling = {
+		on: () => on,
+		/** As the server has it. */
+		know(v) {
+			if (v !== on) {
+				on = v;
+				tell({ away: true });
+			}
+		},
+		/** Switched here, in the personal settings. */
+		switched(v) {
+			on = v;
+			tell({ away: true });
+			if (ch) {
+				ch.postMessage({ on });
+			}
+		},
 		changed(info) {
 			tell(info);
 			if (ch) {

@@ -45,7 +45,15 @@
 		// what each node looked like last (1.2.7.13, Jo: it has to appear at once): shown at once, then brought up to date
 		const memo = new Map();
 		const MEMO_KEY = 'fundus-ablage-top';
+		/*
+		 * The filing switched off (FilingSwitch.php, rule 5): what is left is the binder "Private" while it is open. There is no top to go to then – the way
+		 * begins with the binder itself, and in front of the list stands its name instead of "Filing".
+		 */
+		const off = () => !window.FundusFiling.on();
 		try {
+			if (off()) {
+				localStorage.removeItem(MEMO_KEY);
+			}
 			const top = JSON.parse(localStorage.getItem(MEMO_KEY) || 'null');
 			if (top && Array.isArray(top.kids)) {
 				memo.set(0, top);
@@ -211,6 +219,9 @@
 		};
 		/** Where we are changed: its tabs from the server, then the host searches anew. */
 		async function go(next) {
+			if (next !== null && !next.length && off()) {
+				next = null;
+			}
 			if (o.scrollY) {
 				holdY = null;
 				if (!o.list || !o.list.classList.contains('fx-abl-wait')) {   // (left before its own list was there: what was kept of it before stays)
@@ -553,11 +564,16 @@
 					const tag = el('button', 'fx-abl-tag');
 					tag.type = 'button';
 					tag.innerHTML = ICON.folders;
-					tag.appendChild(el('span', '', tr('Filing') + ' ›'));
-					tag.title = tr('Browse the filing binders');
+					const lone = off() && memo.get(0) ? memo.get(0).kids[0] : null;
+					if (off() && !lone) {   // switched off a moment ago
+						wrap.append(countEl);
+						return wrap;
+					}
+					tag.appendChild(el('span', '', (lone ? lone.name : tr('Filing')) + ' ›'));
+					tag.title = lone ? lone.name : tr('Browse the filing binders');
 					tag.addEventListener('click', (e) => {
 						e.stopPropagation();
-						go([]);
+						go(lone ? [{ id: lone.id, name: lone.name }] : []);
 					});
 					countEl.classList.add('fx-abl-counttext');
 					wrap.append(tag, countEl);
@@ -593,7 +609,7 @@
 					return b;
 				};
 				// every step with the separator in front of it, so the front ones can be dropped as a whole
-				const parts = [{ way: [], node: step(tr('Filing'), [], !way.length) }];
+				const parts = off() ? [] : [{ way: [], node: step(tr('Filing'), [], !way.length) }];
 				way.forEach((w, i) => parts.push({ way: way.slice(0, i + 1), node: step(w.name, way.slice(0, i + 1), i === way.length - 1) }));
 				parts.forEach((pt, i) => {
 					if (i) {
@@ -653,7 +669,7 @@
 						}
 						dots = step('…', gone.way, false);
 						dots.classList.add('fx-abl-dots');
-						dots.title = [tr('Filing')].concat(gone.way.map((w) => w.name)).join(' › ');
+						dots.title = (off() ? [] : [tr('Filing')]).concat(gone.way.map((w) => w.name)).join(' › ');
 						crumb.insertBefore(el('span', 'fx-abl-sep', '›'), crumb.firstChild);
 						crumb.insertBefore(dots, crumb.firstChild);
 					}

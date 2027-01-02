@@ -13,7 +13,7 @@ Fundus searches all your files, not only by name but by what is in them. Type a 
 ### What you do with Fundus
 
 - **Search:** in PDFs, office files, notes, program code, photos, music and, if you like, your e-mails.
-- **Let it file your papers:** Fundus recognises invoices, contracts and much more and sorts them into binders. Nothing is moved.
+- **Let it file your papers:** Fundus recognises invoices, contracts and much more and sorts them into binders. Nothing is moved. Still experimental: you switch it on in the settings.
 - **Look at everything:** documents, photos, videos and mails open right in Fundus. For music there is a player.
 - **Collect:** put web pages, notes and photos into your Nextcloud with one click.
 - **Write:** notes with checklists, tables and pictures, in the built-in editor [MiniMark](https://minimark.jofabry.de). It also turns Word and PDF files into notes you can edit.
@@ -42,7 +42,7 @@ Fundus sucht in all deinen Dateien, nicht nur nach dem Namen, sondern auch nach 
 ### Was du mit Fundus machst
 
 - **Suchen:** in PDFs, Office-Dateien, Notizen, Programmcode, Fotos, Musik und auf Wunsch in deinen E-Mails.
-- **Ordnen lassen:** Fundus erkennt Rechnungen, Verträge und vieles mehr und sortiert sie in Ablageordner. Verschoben wird nichts.
+- **Ordnen lassen:** Fundus erkennt Rechnungen, Verträge und vieles mehr und sortiert sie in Ablageordner. Verschoben wird nichts. Noch experimentell: Du schaltest es in den Einstellungen ein.
 - **Ansehen:** Dokumente, Fotos, Videos und Mails öffnen sich direkt in Fundus. Für Musik gibt es einen Player.
 - **Sammeln:** Webseiten, Notizen und Fotos mit einem Klick in deine Nextcloud legen.
 - **Schreiben:** Notizen mit Checklisten, Tabellen und Bildern, im eingebauten Editor [MiniMark](https://minimark.jofabry.de). Er macht auch aus Word- und PDF-Dateien bearbeitbare Notizen.
@@ -63,7 +63,7 @@ Fundus sucht in all deinen Dateien, nicht nur nach dem Namen, sondern auch nach 
 
 *Entstanden mit Hilfe von Anthropic Claude.*
     ]]></description>
-    <version>1.3.6.85</version>
+    <version>1.3.6.86</version>
     <licence>AGPL-3.0-or-later</licence>
     <author mail="info@jofabry.de" homepage="https://jofabry.de/index.html?project=projekt-fundus">Jo Fabry</author>
     <namespace>Fundus</namespace>

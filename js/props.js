@@ -381,6 +381,7 @@
 			const b = st.binders;
 			const has = !!(b && b.nodes && b.nodes.length);
 			bRow.hidden = !b;
+			bLinkRow.hidden = !window.FundusFiling.on();   // switched off, nothing of the filing stands here
 			bPickBox.hidden = !b || !bPick;
 			bEdit.textContent = has ? tr('Edit filing binders …') : tr('Set up filing binders …');
 			if (!b) {
@@ -433,6 +434,9 @@
 			st.moveFrom = 0;
 			if (bPick) {
 				bPick.clear();
+			}
+			if (!window.FundusFiling.on()) {
+				return;   // drawPlaces() leaves the whole part out
 			}
 			bMove.checked = true;
 			try {
@@ -1675,7 +1679,9 @@
 				l.append(future, document.createTextNode(' ' + tr('Documents to come in this folder (and its subfolders) too')));
 				box.appendChild(l);
 			}
-			fields.append(pr, box);
+			if (window.FundusFiling.on()) {
+				fields.append(pr, box);
+			}
 			if (!o.file) {
 				const list = el('datalist');
 				list.id = nm + '-s';

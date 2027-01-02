@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.3.6.85';
+	const VERSION = '1.3.6.86';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -8082,6 +8082,9 @@
 			// the filing changed in another browser or on another device (THE LISTS FOLLOW BY THEMSELVES in js/ask 00-ask.js)
 			const other = changes.f !== null && !!r.f && r.f !== changes.f;
 			changes.f = r.f || null;
+			if (r.f) {
+				window.FundusFiling.know(r.f !== 'off');
+			}
 			if (other) {
 				window.FundusFiling.heard();
 			}
@@ -8136,6 +8139,9 @@
 			sp.textContent = s.space ? s.space.text : '';
 			sp.classList.toggle('fa-space-critical', !!s.space && s.space.level === 'critical');
 			softShow(sp, !!s.space);
+		}
+		if (s.filing && typeof s.filing.on === 'boolean' && !given) {   // (given: kept from when the page was made)
+			window.FundusFiling.know(s.filing.on);
 		}
 		window.FundusFilingOffer($('fa-offer'), s, {
 			tr,
@@ -13943,6 +13949,7 @@
 		bar.querySelector('.fa-pick-mail').hidden = !anyMail;
 		const filed = [...pick.map.values()].some((h) => h.fileId > 0 && (h.places || []).some((x) => x.id > -2147483648 /* not the private binder */));
 		bar.querySelector('.fa-pick-inbox').hidden = !filed;
+		bar.querySelector('.fa-pick-file').hidden = !window.FundusFiling.on();
 		bar.classList.toggle('fa-pick-five', anyMail || filed);
 		bar.classList.toggle('fa-pick-six', filed);
 		bar.classList.toggle('fa-pick-wait', pick.wait);
@@ -14247,7 +14254,7 @@
 		});
 		$('fa-viewer-frame').addEventListener('contextmenu', (e) => {
 			const h = viewer.hit;
-			if (!window.FundusPlace || !h || !(h.fileId > 0) || !['pdf', 'text', 'mail', 'office'].includes(viewer.mode) || (e.target.closest && e.target.closest('a[href], img, video, input, textarea'))) {
+			if (!window.FundusPlace || !window.FundusFiling.on() || !h || !(h.fileId > 0) || !['pdf', 'text', 'mail', 'office'].includes(viewer.mode) || (e.target.closest && e.target.closest('a[href], img, video, input, textarea'))) {
 				return;
 			}
 			const word = markedWords();
@@ -15761,7 +15768,7 @@
 			if (!collect) {
 				return;
 			}
-			const at = abl() && abl().filingTarget();
+			const at = window.FundusFiling.on() && abl() && abl().filingTarget();
 			collect.open(at ? { kind: 'file', keepKind: false, target: at.id } : undefined);
 		});
 		// Bookmarklet: set-up sheet (account menu); the link itself only works on other pages

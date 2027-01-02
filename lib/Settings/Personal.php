@@ -24,6 +24,7 @@ class Personal implements ISettings {
 		$uid = (string)($this->session->getUser()?->getUID() ?? '');
 		return new TemplateResponse('fundus', 'personal', [
 			'template' => $uid === '' || \OCA\Fundus\Service\BinderTemplate::userBase($uid) !== '',   // one is offered to this account (1.3.1.9)
+			'filing' => $uid !== '' && \OCA\Fundus\Service\FilingSwitch::on($uid),   // the switch of 1.3.6.86
 			'ocr' => $uid !== '' && $this->ocr->configured() ? $this->ocr->userSettings($uid) : null,
 			'mail' => $uid !== '' && $this->mail->allowed() ? $this->mail->accounts($uid) : null,
 			'mailImages' => $uid !== '' && $this->mail->imagesAuto($uid),

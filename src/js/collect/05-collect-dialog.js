@@ -641,7 +641,8 @@
 			if ((id === 'page' || id === 'full') && !st.pageOk) {
 				return;
 			}
-			if (id === 'file' && !filing) {
+			kindOpt.file && (kindOpt.file.hidden = !window.FundusFiling.on());
+			if (id === 'file' && (!filing || !window.FundusFiling.on())) {
 				id = 'doc';
 			}
 			if (id === 'mail' && st.kind !== 'mail') {
@@ -976,6 +977,12 @@
 			}
 		}
 		async function bpLoad() {
+			if (!window.FundusFiling.on()) {
+				bp.has = false;
+				bp.loaded = 0;
+				bpShow();
+				return;
+			}
 			if (!window.FundusBinderPick || Date.now() - bp.loaded < 30000) {
 				return;
 			}

@@ -1568,7 +1568,7 @@ class BinderService {
 				}
 			}
 		}
-		return $out + $this->placesOfOwn($uid, $ids, $paths, $quick);
+		return FilingSwitch::on($uid) ? $out + $this->placesOfOwn($uid, $ids, $paths, $quick) : $out;
 	}
 
 	private function placesOfOwn(string $uid, array $ids, array $paths, bool $quick): array {
@@ -1649,6 +1649,9 @@ class BinderService {
 
 	/** What this user's filing depends on, as one mark: another one, and the app looks at it anew (THE LISTS FOLLOW BY THEMSELVES in src/js/ask/00-ask.js). */
 	public function stateMark(string $uid): string {
+		if (!FilingSwitch::on($uid)) {
+			return 'off';   // the app knows this word (checkChanged() in src/js/app/10-changes.js)
+		}
 		try {
 			$nodes = $this->nodes($uid);
 			return $nodes === [] ? 'none' : $this->setsKey($uid, $nodes);
@@ -1954,6 +1957,9 @@ class BinderService {
 
 	/** For the progress display: {done, total} while the user's filing is being worked out, else null (1.2.7.45). */
 	public function building(string $uid): ?array {
+		if (!FilingSwitch::on($uid)) {
+			return null;
+		}
 		try {
 			$m = self::markOf(FilingCache::open()->get('build-' . md5($uid)));
 		} catch (\Throwable $e) {
@@ -2495,6 +2501,10 @@ class BinderService {
 			$this->old = false;
 			return $p->docsIn($uid, $pid, $loose);
 		}
+		if (!FilingSwitch::on($uid)) {
+			$this->old = false;
+			return null;
+		}
 		$h = $this->head($uid) ?? $this->last($uid, !$now);   // JUST FILED: that answer never waits for the count
 		if ($h === null && $now && $this->unseen($uid)) {
 			$this->old = true;   // never worked out: nothing to show yet, and not waited for (BinderKept, rule 2)
@@ -2527,6 +2537,13 @@ class BinderService {
 				throw new \InvalidArgumentException('id');
 			}
 			return $p->browse($uid, $id);
+		}
+		if (!FilingSwitch::on($uid)) {   // the binder "Private" alone, while it is open (FilingSwitch, rule 5)
+			if ($id !== 0) {
+				throw new \InvalidArgumentException('id');
+			}
+			$card = $p?->card($uid);
+			return ['path' => [], 'kids' => $card === null ? [] : [$card], 'count' => (int)($card['count'] ?? 0), 'loose' => 0, 'inbox' => null];
 		}
 		if ($work) {
 			$this->loosen($uid, $id);   // whoever has it counted clears away what stands empty (BinderTwins, rule d)
@@ -2581,7 +2598,7 @@ class BinderService {
 			foreach ($p?->browse($uid, $at)['kids'] ?? [] as $k) {
 				$of[$k['id']] = $p->docsIn($uid, (int)$k['id'], false);
 			}
-		} else {
+		} elseif (FilingSwitch::on($uid)) {
 			foreach ($this->allNodes($uid) as $n) {
 				if ($n['parent'] === $at) {
 					$of[$n['id']] = $this->setOf($uid, $n['id']);

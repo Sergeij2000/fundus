@@ -295,6 +295,21 @@ class ApiController extends Controller {
 		}
 	}
 
+	/** As collectCall(), for everything that reads or changes a filing: only for who has it switched on (FilingSwitch, rule 4). */
+	private function filingCall(callable $fn): JSONResponse {
+		return $this->collectCall(fn ($uid) => \OCA\Fundus\Service\FilingSwitch::on($uid) ? $fn($uid)
+			: throw new \InvalidArgumentException($this->l->t('The filing is switched off. You can switch it on in the personal settings of Fundus.')));
+	}
+
+	/** Filing (experimental), on or off (FilingSwitch). */
+	#[NoAdminRequired]
+	public function switchFiling(bool $on = false): JSONResponse {
+		return $this->collectCall(function ($uid) use ($on) {
+			\OCA\Fundus\Service\FilingSwitch::set($uid, $on);
+			return ['on' => $on];
+		});
+	}
+
 	// ------------------------------------------------------------------ mail accounts (1.1.1.120)
 
 	private function mailCall(callable $fn): JSONResponse {
@@ -770,7 +785,7 @@ class ApiController extends Controller {
 	public function getBinders(bool $light = false, bool $quick = false): JSONResponse {
 		// light (the pickers, 1.2.7.3): the tree and the ones used lately, without counting documents
 		// quick: the tree with what is counted already
-		return $this->collectCall(function ($uid) use ($light, $quick) {
+		return $this->filingCall(function ($uid) use ($light, $quick) {
 			$b = \OCP\Server::get(\OCA\Fundus\Service\BinderService::class);
 			return $light ? ['nodes' => $b->pickTree($uid), 'recent' => $b->recent($uid)] : $b->info($uid, $quick);
 		});
@@ -785,7 +800,7 @@ class ApiController extends Controller {
 	public function setBinders(string $op = '', int $id = 0, int $parent = 0): JSONResponse {
 		$name = $this->request->getParam('name', null);
 		$rules = $this->request->getParam('rules', null);
-		return $this->collectCall(function ($uid) use ($op, $id, $parent, $name, $rules) {
+		return $this->filingCall(function ($uid) use ($op, $id, $parent, $name, $rules) {
 			$b = \OCP\Server::get(\OCA\Fundus\Service\BinderService::class);
 			$extra = [];
 			if ($op === 'add') {
@@ -840,7 +855,7 @@ class ApiController extends Controller {
 	/** "Do not show again" at the hint that Fundus can propose filing binders (1.3.1.6). */
 	#[NoAdminRequired]
 	public function filingOfferOff(): JSONResponse {
-		return $this->collectCall(function ($uid) {
+		return $this->filingCall(function ($uid) {
 			\OCA\Fundus\Service\BinderTemplate::offerOff($uid);
 			return ['ok' => true];
 		});
@@ -861,7 +876,7 @@ class ApiController extends Controller {
 		$draft = $this->request->getParam('draft', []);
 		$moves = $this->request->getParam('moves', []);
 		$keys = $this->request->getParam('keys', []);
-		return $this->collectCall(function ($uid) use ($op, $want, $loose, $q, $offset, $draft, $moves, $keys, $replace) {
+		return $this->filingCall(function ($uid) use ($op, $want, $loose, $q, $offset, $draft, $moves, $keys, $replace) {
 			$b = \OCP\Server::get(\OCA\Fundus\Service\BinderService::class);
 			$draft = is_array($draft) ? $draft : [];
 			$moves = is_array($moves) ? $moves : [];
@@ -876,14 +891,14 @@ class ApiController extends Controller {
 	/** Fundus' proposal for the user's filing, measured on his documents (1.2.7.1). */
 	#[NoAdminRequired]
 	public function getBinderProposal(): JSONResponse {
-		return $this->collectCall(fn ($uid) => ['items' => \OCP\Server::get(\OCA\Fundus\Service\BinderService::class)->proposal($uid)]
+		return $this->filingCall(fn ($uid) => ['items' => \OCP\Server::get(\OCA\Fundus\Service\BinderService::class)->proposal($uid)]
 			+ \OCA\Fundus\Service\BinderTemplate::chosen($uid));
 	}
 
 	/** Where a document stands in the user's filing binders, and the tree to choose from. */
 	#[NoAdminRequired]
 	public function getBinderDoc(int $id = 0): JSONResponse {
-		return $this->collectCall(fn ($uid) => \OCP\Server::get(\OCA\Fundus\Service\BinderService::class)->forDoc($uid, $id));
+		return $this->filingCall(fn ($uid) => \OCP\Server::get(\OCA\Fundus\Service\BinderService::class)->forDoc($uid, $id));
 	}
 
 	/**
@@ -896,7 +911,7 @@ class ApiController extends Controller {
 	public function fileBinders(int $binder = 0, string $binderName = '', string $tab = '', string $folder = '', bool $sub = true,
 		bool $move = false, bool $future = false, int $from = 0, bool $preview = false): JSONResponse {
 		$ids = $this->request->getParam('ids', []);
-		return $this->collectCall(function ($uid) use ($binder, $binderName, $tab, $folder, $sub, $move, $future, $from, $preview, $ids) {
+		return $this->filingCall(function ($uid) use ($binder, $binderName, $tab, $folder, $sub, $move, $future, $from, $preview, $ids) {
 			$b = \OCP\Server::get(\OCA\Fundus\Service\BinderService::class);
 			$fd = null;
 			if ($folder !== '') {
@@ -932,7 +947,7 @@ class ApiController extends Controller {
 			$v = $this->request->getParam($k, []);
 			return is_array($v) ? array_slice($v, 0, 2000) : [];
 		};
-		return $this->collectCall(function ($uid) use ($op, $id, $node, $other, $token, $a, $b, $whole, $list) {
+		return $this->filingCall(function ($uid) use ($op, $id, $node, $other, $token, $a, $b, $whole, $list) {
 			$s = \OCP\Server::get(\OCA\Fundus\Service\BinderService::class);
 			$levels = is_array($this->request->getParam('levels')) ? $list('levels') : null;   // none sent: the order stays as it is
 			$do = fn () => match ($op) {
@@ -976,7 +991,7 @@ class ApiController extends Controller {
 	/** Put into a binder (on) or taken out of it, by hand. */
 	#[NoAdminRequired]
 	public function setBinderDoc(int $id = 0, int $binder = 0, bool $on = true, int $from = 0): JSONResponse {
-		return $this->collectCall(fn ($uid) => \OCP\Server::get(\OCA\Fundus\Service\BinderService::class)->place($uid, $id, $binder, $on, $from));
+		return $this->filingCall(fn ($uid) => \OCP\Server::get(\OCA\Fundus\Service\BinderService::class)->place($uid, $id, $binder, $on, $from));
 	}
 
 	/** Whether an entry is pinned (the viewer's pin, when it was not opened from the list). */

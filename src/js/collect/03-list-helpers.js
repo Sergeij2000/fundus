@@ -47,6 +47,11 @@
 				const tbl = document.createElement('table');
 				ROWS.forEach(([ex, what]) => {
 					const tr0 = document.createElement('tr');
+					if (ex.startsWith('binder:')) {
+						const own = () => { tr0.hidden = !window.FundusFiling.on(); };
+						own();
+						window.FundusFiling.onChange(own);
+					}
 					const a = document.createElement('td');
 					const code = document.createElement('code');
 					code.textContent = tr(ex);

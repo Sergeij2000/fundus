@@ -717,10 +717,12 @@ final class BinderTemplate {
 	/**
 	 * For the pages and the app: offer – the hint at the proposals. template is always true since 1.3.1.8 (both are built
 	 * in); it stays in the answer for a page still open from before, whose red hint asks for it.
-	 * @return array{template:bool,admin:bool,url:string,offer:bool}
+	 * on – whether the account uses the filing at all (FilingSwitch).
+	 * @return array{on:bool,template:bool,admin:bool,url:string,offer:bool}
 	 */
 	public static function filing(string $uid): array {
-		return ['template' => true, 'admin' => false, 'url' => '', 'offer' => self::offer($uid)];
+		$on = FilingSwitch::on($uid);
+		return ['on' => $on, 'template' => true, 'admin' => false, 'url' => '', 'offer' => $on && self::offer($uid)];
 	}
 
 	/**

@@ -347,6 +347,7 @@
 		bar.querySelector('.fa-pick-mail').hidden = !anyMail;
 		const filed = [...pick.map.values()].some((h) => h.fileId > 0 && (h.places || []).some((x) => x.id > -2147483648 /* not the private binder */));
 		bar.querySelector('.fa-pick-inbox').hidden = !filed;
+		bar.querySelector('.fa-pick-file').hidden = !window.FundusFiling.on();
 		bar.classList.toggle('fa-pick-five', anyMail || filed);
 		bar.classList.toggle('fa-pick-six', filed);
 		bar.classList.toggle('fa-pick-wait', pick.wait);
@@ -651,7 +652,7 @@
 		});
 		$('fa-viewer-frame').addEventListener('contextmenu', (e) => {
 			const h = viewer.hit;
-			if (!window.FundusPlace || !h || !(h.fileId > 0) || !['pdf', 'text', 'mail', 'office'].includes(viewer.mode) || (e.target.closest && e.target.closest('a[href], img, video, input, textarea'))) {
+			if (!window.FundusPlace || !window.FundusFiling.on() || !h || !(h.fileId > 0) || !['pdf', 'text', 'mail', 'office'].includes(viewer.mode) || (e.target.closest && e.target.closest('a[href], img, video, input, textarea'))) {
 				return;
 			}
 			const word = markedWords();

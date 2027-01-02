@@ -14,8 +14,14 @@ $o = $_['ocr'];
 	<!-- the user's filing binders (1.2.7.1): binders, tabs and tabs below, drawn by js/personal.js -->
 	<!-- settings in groups on a toned ground, as on the administration page (1.2.7.39) -->
 	<section class="fundus-group" id="fundus-g-filing">
-		<h3 class="fundus-group-h"><?php print_unescaped(\OCA\Fundus\Settings\Icons::filing()); ?><span><?php p($l->t('Filing')); ?></span></h3>
-		<div id="fundus-binders">
+		<h3 class="fundus-group-h"><?php print_unescaped(\OCA\Fundus\Settings\Icons::filing()); ?><span><?php p($l->t('Filing (experimental)')); ?></span></h3>
+		<!-- on or off (1.3.6.86): lib/Service/FilingSwitch.php. Off: nothing else of the filing stands here -->
+		<div id="fundus-filing-switch">
+			<p class="fundus-admin-row"><input type="checkbox" class="checkbox" id="fundus-filing-on"<?php if ($_['filing'] ?? true) { ?> checked<?php } ?>><label for="fundus-filing-on"><?php p($l->t('switch on')); ?></label><br>
+				<em class="fundus-admin-hint fundus-keep"><?php p($l->t('Sorts documents into binders and tabs. This feature is still being worked on. Your files are neither moved nor changed. Switched off, your binders and rules stay stored.')); ?></em></p>
+			<p id="fundus-filing-msg" class="fundus-admin-msg" aria-live="polite"></p>
+		</div>
+		<div id="fundus-binders"<?php if (!($_['filing'] ?? true)) { ?> hidden<?php } ?>>
 			<!-- one view at a time (1.3.2.8, Jo: the proposals stood above the own binders and looked the same) -->
 			<div class="fundus-bd-top">
 			<h3><?php p($l->t('Filing binders')); ?></h3>
