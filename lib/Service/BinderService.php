@@ -34,6 +34,7 @@ class BinderService {
 	use BinderOrder;      // how a binder is sorted inside: levels, placeholders and their values (1.3.6.14)
 	use BinderTwins;      // an own tab and one that makes itself with the same name are one (1.3.6.34)
 	use BinderWhy;        // why an entry lies where it lies, in words (1.3.6.16)
+	use BinderNext;       // the new filing worked out beside this one, to compare (1.3.6.87)
 	use BinderAlike;      // filing by example: one paper put somewhere, its fellows follow (1.3.6.7)
 
 	/** Types that belong to one binder only – not invoices, offers or letters, which come in all of them (1.2.7.109). */

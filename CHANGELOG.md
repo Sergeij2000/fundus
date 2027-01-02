@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.87 — 2027-01-02
+**The new filing, first step: a comparison that only reads**
+- New command `occ fundus:newfiling <user>`: works out where each document would lie by the rules of the new filing, and where it lies today – how many stay, how many would lie elsewhere, and why. `--list` names the documents.
+- Nothing in the present filing is changed by it.
+
 ## 1.3.6.86 — 2027-01-02
 **Filing (experimental), to be switched on**
 - The filing is switched on and off in the personal settings of Fundus: "Filing (experimental)". For new users it is off at first. Whoever has filing binders keeps them, and the filing stays on.
