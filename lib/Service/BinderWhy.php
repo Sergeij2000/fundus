@@ -60,7 +60,7 @@ trait BinderWhy {
 		}
 		// by the rules: every level on the way with rules of its own has to agree (evaluate())
 		$way = [];
-		for ($m = $n, $g = 0; $m !== null && $g <= self::MAX_DEPTH; $m = $nodes[$m['parent']] ?? null, $g++) {
+		foreach (self::narrowing($nodes, $n) as $m) {   // those whose rules count for it (BinderAlone)
 			array_unshift($way, $m);
 		}
 		$lines = [];

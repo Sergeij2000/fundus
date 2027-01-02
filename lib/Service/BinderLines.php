@@ -167,8 +167,12 @@ trait BinderLines {
 	 */
 	public static function mergedRules(array $into, array $from): array {
 		$empty = fn ($r) => self::linesOf($r) === [] && $r['types'] === [] && ($r['media'] ?? '') === '';
-		if ($empty($into) || $empty($from)) {
-			return $empty($into) ? $from : $into;
+		if ($empty($from)) {
+			return $into;
+		}
+		if ($empty($into)) {
+			// what comes in, and nothing else of it: its order went with the rest, and with it all tabs that had made themselves (1.3.6.85)
+			return array_intersect_key($from, array_flip(['words', 'senders', 'folders', 'lines', 'types', 'years', 'media'])) + (($into['auto'] ?? []) === [] ? ['auto' => $from['auto'] ?? []] : []) + $into;
 		}
 		$r = $into;
 		foreach (['words', 'senders', 'folders', 'lines'] as $k) {

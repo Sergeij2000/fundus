@@ -183,6 +183,7 @@ At **Comes in**, **one** line is enough to bring a document here. Within a line 
 An example for the tab “Garden Road”: *Recipient Example, Erika* and *Word Garden Road*, or *Recipient Northern Light Ltd*. So Erika's letters that name the street are there, and all letters to the company as well.
 
 - **Recipient** is whom Fundus read as the recipient on the document. A line with a recipient or a name of your own level holds whatever the binders above ask for.
+- **Tabs below a binder with a rule** take in only what fits both. Remove the tick at **Narrowed** and only the tab's own rule counts. What a tab took in by itself it keeps, also when you move it, merge something with the binder above it or enter a rule there.
 - **A word beside such a name** may stand anywhere in the text. Otherwise the word has to stand in the name, the title or at the beginning. If it stands in the text only, it needs a second sign, such as another word from here. An expression of several words that you type yourself is enough; line ends and blanks from a PDF do no harm.
 - **A minus** before a word means “without”, for example “-reminder” at **+ and …**.
 

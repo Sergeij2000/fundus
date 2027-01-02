@@ -866,7 +866,7 @@ final class BinderTemplate {
 		$v = self::view($config, $types, $base, $tr);
 		$t = self::stored($config, $base, $tr, false);
 		$keyOf = array_column($v['nodes'], 'key', 'id');
-		$nodes = $t['nodes'];
+		$nodes = $before = $t['nodes'];
 		$at = function (int $id) use ($keyOf, $nodes): int {
 			$k = $keyOf[$id] ?? null;
 			foreach ($nodes as $i => $n) {
@@ -932,6 +932,9 @@ final class BinderTemplate {
 			$nodes = array_values(array_filter($nodes, fn ($n) => !isset($gone[$n['key']])));
 		} else {
 			throw new \InvalidArgumentException('op');
+		}
+		if (in_array($op, ['set', 'move', 'merge'], true)) {
+			$nodes = BinderService::keptInList($before, $nodes);   // no change takes from the other tabs (BinderAlone)
 		}
 		// keep rules' except as keys for save()
 		self::save($config, $t['base'], array_map(function ($n) {

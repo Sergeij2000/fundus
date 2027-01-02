@@ -26,6 +26,7 @@ use OCP\IL10N;
  */
 class BinderService {
 	use BinderBranches;   // what the binders hold, from the branches of the folder tree (1.3.5.7)
+	use BinderAlone;      // a tab that decides for itself goes on doing so, whatever becomes of the others (1.3.6.85)
 	use BinderLines;      // lines that join recipient, sender, words and folders (1.3.6.38)
 	use BinderJoined;     // words joined with AND, OR and brackets (1.3.6.9)
 	use BinderKept;       // the filing as kept between two requests, read a piece at a time (1.3.6.42)
@@ -489,6 +490,9 @@ class BinderService {
 		// learned by example (1.3.6.7, FILING BY EXAMPLE in BinderAlike)
 		$out['like'] = Alike::cleanPatterns($r['like'] ?? null);
 		$out['unlike'] = Alike::cleanPatterns($r['unlike'] ?? null);
+		if (isset($r['alone'])) {   // narrowed by nobody (BinderAlone); left out where nothing was said
+			$out['alone'] = filter_var($r['alone'], FILTER_VALIDATE_BOOLEAN);
+		}
 		// what a firm tab stands for (FIRM TABS in BinderTwins); left out where there is nothing, so that no filing is counted anew because of it
 		$of = is_array($r['of'] ?? null) ? array_values($r['of']) : [];
 		if (count($of) === 3 && Slots::ok($of[0]) && is_scalar($of[1]) && is_scalar($of[2]) && (string)$of[1] !== '') {
@@ -537,12 +541,20 @@ class BinderService {
 	 * whoever came last took away what the other had entered. Test: tests/server/binder_undo.php
 	 */
 	public function set(string $uid, int $id, ?string $name, ?array $rules, ?array $was = null): void {
+		if ($rules === null) {
+			$this->setOne($uid, $id, $name, $rules, $was);
+		} else {
+			$this->guarded($uid, fn () => $this->setOne($uid, $id, $name, $rules, $was), true);
+		}
+	}
+
+	private function setOne(string $uid, int $id, ?string $name, ?array $rules, ?array $was): void {
 		$had = $this->own($uid, $id)['rules'];
 		if ($rules !== null && $was !== null) {
 			$rules = self::onTop($this->rulesNow($uid, $id) ?? $had, self::cleanRules($was + $had), self::cleanRules($rules + $was + $had));
 		}
 		if ($rules !== null) {
-			$rules += ['like' => $had['like'], 'unlike' => $had['unlike'], 'of' => $had['of'] ?? null];   // who does not speak of the lessons leaves them (proposals, an older app)
+			$rules += ['like' => $had['like'], 'unlike' => $had['unlike'], 'of' => $had['of'] ?? null, 'alone' => $had['alone'] ?? null];   // who does not speak of the lessons leaves them (proposals, an older app)
 		}
 		$qb = $this->db->getQueryBuilder();
 		$qb->update('fundus_binder')->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)));
@@ -652,6 +664,10 @@ class BinderService {
 	 * five levels, not beside one of the same name (merge it with that one instead).
 	 */
 	public function move(string $uid, int $id, int $parent): void {
+		$this->guarded($uid, fn () => $this->moveOne($uid, $id, $parent));
+	}
+
+	private function moveOne(string $uid, int $id, int $parent): void {
 		$nodes = $this->nodes($uid);
 		$n = $this->own($uid, $id);
 		$depth = 0;
@@ -684,7 +700,7 @@ class BinderService {
 	 * what lies in" it means $into from now on. Then $id is gone.
 	 */
 	public function merge(string $uid, int $id, int $into): void {
-		OneCommit::run($this->db, fn () => $this->mergeInOne($uid, $id, $into));
+		OneCommit::run($this->db, fn () => $this->guarded($uid, fn () => $this->mergeInOne($uid, $id, $into)));
 	}
 
 	private function mergeInOne(string $uid, int $id, int $into): void {
@@ -1399,7 +1415,8 @@ class BinderService {
 				continue;
 			}
 			$set = null;
-			for ($m = $n, $g = 0; $m !== null && $g <= self::MAX_DEPTH; $m = $nodes[$m['parent']] ?? null, $g++) {
+			$by = self::narrowing($nodes, $n);   // (BinderAlone, rule 3)
+			foreach ($by as $m) {
 				$l = $level[$m['id']];
 				if ($l !== null) {
 					$set = $set === null ? $l : array_intersect_key($set, $l);
@@ -1408,7 +1425,7 @@ class BinderService {
 			$set ??= [];
 			// below a tab that names a folder: sorted on from all that lies there, whatever the binders above that tab ask for
 			$so = $level[$id];
-			for ($m = $nodes[$n['parent']] ?? null, $g = 0; $named !== [] && $m !== null && $g <= self::MAX_DEPTH; $m = $nodes[$m['parent']] ?? null, $g++) {
+			foreach ($named === [] ? [] : array_slice($by, 1) as $m) {
 				if (isset($named[$m['id']])) {
 					$set += array_intersect_key($so, $named[$m['id']]);
 				}

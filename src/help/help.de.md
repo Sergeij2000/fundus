@@ -183,6 +183,7 @@ Bei **Hinein kommt** genügt **eine** Zeile, damit ein Dokument hierher kommt. I
 Ein Beispiel für das Register „Gartenstraße“: *Empfänger Muster, Erika* und *Wort Gartenstraße*, oder *Empfänger Nordlicht GmbH*. So liegen dort Erikas Briefe, in denen die Straße vorkommt, und dazu alle Briefe an die Firma.
 
 - **Empfänger** ist, wen Fundus auf dem Dokument als Empfänger gelesen hat. Eine Zeile mit Empfänger oder mit einem Namen einer eigenen Stufe gilt unabhängig davon, was die Ordner darüber verlangen.
+- **Register unter einem Ordner mit Regel** nehmen nur auf, was zu beiden passt. Nimm bei **Eingrenzen** den Haken weg, dann gilt nur die Regel des Registers. Was ein Register bisher allein aufgenommen hat, behält es, auch wenn du es verschiebst, etwas mit dem Ordner darüber zusammenlegst oder dort eine Regel einträgst.
 - **Ein Wort neben einem solchen Namen** darf irgendwo im Text stehen, „Gartenstr.“ zählt wie „Gartenstraße“. Sonst muss das Wort im Namen, im Titel oder am Anfang stehen. Steht es nur im Text, braucht es ein zweites Zeichen, etwa ein weiteres Wort von hier. Ein Ausdruck aus mehreren Wörtern, den du selbst eingibst, genügt allein; Zeilenumbrüche und Leerzeichen aus einem PDF stören nicht.
 - **Ein Minus** vor einem Wort heißt „ohne“, zum Beispiel „-Mahnung“ in **+ und …**.
 

@@ -1311,7 +1311,7 @@
 				const B = m[into];
 				const empty = (r) => !['words', 'senders', 'folders', 'lines', 'types'].some((k) => (r[k] || []).length) && r.media !== 'images';
 				if (empty(B.rules)) {
-					B.rules = Object.assign({}, A.rules);
+					B.rules = Object.assign({}, A.rules, { auto: (B.rules.auto || []).length ? B.rules.auto : A.rules.auto || [], alone: B.rules.alone });   // its own order stays (1.3.6.85)
 				} else if (!empty(A.rules)) {
 					['words', 'senders', 'folders'].forEach((k) => {
 						B.rules[k] = [...new Set((B.rules[k] || []).concat(A.rules[k] || []))];
@@ -1349,9 +1349,24 @@
 				}
 			};
 			const newNode = (key, parent, name) => d.nodes.push({ key, parent, name, rules: { words: [], senders: [], folders: [], lines: [], types: [], except: [] }, star: false, exists: false, on: true });
+			/** The tabs that decide for themselves, narrowed by no binder above: no change to others takes from them (lib/Service/BinderAlone.php, here for the proposal on the page). */
+			const decides = (r) => ['words', 'senders', 'folders', 'lines', 'types', 'years'].some((k) => (r[k] || []).length) || !!r.media;
+			const unbound = () => {
+				const m = byKey();
+				return d.nodes.filter((n) => {
+					let x = n;
+					while (x && !x.rules.alone && (x = m[x.parent])) {
+						if (decides(x.rules)) {
+							return false;
+						}
+					}
+					return decides(n.rules);
+				});
+			};
 			const op = async (what) => {
 				const m = byKey();
 				let extra = {};
+				const free = unbound();
 				if (what.op === 'add') {
 					const key = 'n' + (++newKey);
 					const parent = what.parent ? keyOf[what.parent] : null;
@@ -1390,6 +1405,10 @@
 						d.open = null;
 					}
 				}
+				const still = unbound();
+				free.filter((n) => d.nodes.includes(n) && !still.includes(n) && decides(n.rules) && n.rules.alone !== false).forEach((n) => {
+					n.rules = Object.assign({}, n.rules, { alone: true });
+				});
 				if (what.at) {   // done in the proposal: shown at once, the numbers when they are counted
 					what.at(extra, view());
 				}

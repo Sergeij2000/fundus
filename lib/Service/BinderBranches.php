@@ -240,6 +240,9 @@ trait BinderBranches {
 					$walk($n);
 				}
 			}
+			foreach (array_filter($mine, fn ($n) => !empty($n['rules']['alone'])) as $n) {   // what stands alone below a binder with a rule (BinderAlone)
+				$may += $this->mayHold($uid, $n['rules'], array_keys($takes)) ?? [];
+			}
 			foreach ($mine as $n) {   // lessons hold whatever the binders above say: asked for each of them
 				foreach ($n['rules']['like'] ?? [] as $p) {
 					$may += $this->alikeMay($uid, $p);

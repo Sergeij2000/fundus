@@ -3,6 +3,13 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.85 — 2027-01-02
+**No change to one tab takes documents from another**
+- A binder without a rule of its own whose tabs each have one: when a tab of another company was merged into it, or a rule entered there, all its tabs held only what fitted both, mostly nothing, and their documents were back in the inbox. Tabs that decided for themselves go on doing so now.
+- A tab moved into a binder with a rule of its own keeps its documents.
+- Merging with a binder that had no rule keeps that binder's order, and with it the tabs that made themselves.
+- New at the rules of such a tab: "Narrowed – Only what … takes in, too".
+
 ## 1.3.6.84 — 2027-01-01
 **The filing as a file, in the app, too**
 - "Properties …" of a binder in the app has "Export filing" and "Import filing …" now, as the personal settings have them. Before the present filing is replaced Fundus asks and offers a copy.

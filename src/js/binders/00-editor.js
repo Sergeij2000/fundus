@@ -877,6 +877,24 @@
 				info1('all', t('First choose what you go by, then its value. One line is enough; within a line everything has to hold. Names count when they sent the document or got it, not when the text only mentions them. A line with a recipient or a name of your own level holds whatever the binders above ask for; all others only bring documents that also suit the binders above.')
 				+ ' ' + t('Beside such a name a word may stand anywhere in the text. Otherwise it has to stand in the name, the title or at the beginning, and one that stands in the text only needs a second sign, such as another word from here. “-word” means: without this word.')
 				+ ' ' + t('Without any line a binder holds what its tabs hold and what you file by hand.')), 'fundus-bd-in');
+			// narrowed by the rule of a binder above, or not (lib/Service/BinderAlone.php, rule 4): only where there is such a rule, and one of its own
+			const decides = (x) => window.FundusRuleLines.of(x || {}).length > 0 || ((x || {}).types || []).length > 0 || ((x || {}).years || []).length > 0 || !!(x || {}).media;
+			let above = null;
+			for (let x = byIdOf(n.parent); x && !above; x = (x.rules || {}).alone ? null : byIdOf(x.parent)) {
+				above = decides(x.rules) ? x : null;
+			}
+			if (above && decides(r)) {
+				const c = el('input', 'checkbox');
+				c.type = 'checkbox';
+				c.id = idp + 'alone-' + n.id;
+				c.checked = !r.alone;
+				c.addEventListener('change', () => save({ alone: !c.checked }));
+				const lab = el('label', '', t('Only what “{name}” takes in, too', { name: above.name }));
+				lab.htmlFor = c.id;
+				const w = el('span', 'fundus-bd-check fundus-bd-alone');
+				w.append(c, lab);
+				row(t('Narrowed'), w, info1('alone', t('Ticked, the rule of the binder above has to hold as well. Not ticked, this tab takes in all its own rule finds.')), 'fundus-bd-by');
+			}
 			// how it is sorted inside (js/ask 05-order.js; lib/Service/BinderOrder.php)
 			const names = new Map((info.levels || []).map((x) => [x.id, x.name]));
 			const abox = el('div', 'fundus-bd-order');
